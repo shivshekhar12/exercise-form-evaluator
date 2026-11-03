@@ -1,0 +1,206 @@
+# Implementation Plan: Exercise Form Evaluator (CS 462)
+
+## Context
+There is no `project.md`. The project spec is the "Project" section of `DL/CLAUDE.md`, plus the lecture map in `DL/COURSE_NOTES.md` §12.
+The goal is an individual CS 462 project, presented Nov 20/25 and graded on technical depth, evaluation and reproducibility, novelty, and live explanation.
+The system takes exercise video, runs a pretrained pose estimator (MediaPipe) to get keypoints, and trains our own classifiers on those keypoints for two tasks:
+- **Task A:** which exercise (push-up / squat / bicep curl)
+- **Task B:** good vs bad form
+
+It compares an MLP, a GRU and a transformer, splits data by subject, and tests generalization to unseen camera views.
+
+Current state of `DL/`: only docs (`CLAUDE.md`, `COURSE_NOTES.md`, `README.md`, `.gitignore`) and lecture PDFs. **No code, no data downloaded, torch not installed.**
+The machine is an M2 Max (32 GB) with system Python 3.13. MediaPipe wheels may not support 3.13, so we use Python 3.12.
+
+The first milestone copies this plan to `DL/plan.md` (where the user asked for it). Every milestone ends with a validation command that must pass before moving on.
+Paths are relative to `/Users/shivshekhar/Desktop/DL`.
+
+---
+
+## M0 · Repo setup (15 min) ✅ 2026-11-03 (also gitignored *.pdf and models_ext/; added .gitkeep to empty dirs; pushed to private GitHub repo)
+- ~~Copy this plan to `plan.md`.~~ Done.
+- `git init` inside `DL/`, so we stop committing into the Desktop-wide repo. Then `git add` only the docs and `.gitignore`.
+- Create the empty dirs `src/`, `tests/`, `configs/`, `scripts/`, `notebooks/`, `demo/`, `results/` and `data/{raw,keypoints}` (data stays gitignored).
+
+**Validate:** `git -C . rev-parse --show-toplevel` prints `.../Desktop/DL`. `git status` shows no PDFs or data.
+
+## M1 · Environment (30 min)
+- `requirements.txt`: `torch`, `mediapipe`, `opencv-python`, `numpy`, `pandas`, `pyyaml`, `scikit-learn`, `matplotlib`, `tqdm`, `pytest`.
+- `python3.12 -m venv .venv` (if 3.12 is missing, run `brew install python@3.12`).
+- Download the MediaPipe Tasks model `pose_landmarker_full.task` into `models_ext/` (gitignored). Use the Tasks `PoseLandmarker` API in VIDEO mode, since the legacy `mp.solutions.pose` API is deprecated.
+
+**Validate:**
+```
+.venv/bin/python -c "import torch, mediapipe, cv2; print(torch.__version__, torch.backends.mps.is_available(), mediapipe.__version__)"
+```
+It should print the versions and `True`.
+
+## M2 · Data download + inventory (GATE) (1–2 h)
+- The user downloads the Mendeley dataset (kgbb3yn47p v2) into `data/raw/mendeley/` and keeps only push-up, squat and bicep curl.
+- `src/inventory.py` walks `data/raw`, parses subject / exercise / view / good-bad from the folder or file names (the format is unknown, so adapt after looking), reads fps, frame count and duration with OpenCV, and writes `data/index.csv`.
+- **Decisions to make here, then record in `CLAUDE.md`:**
+  - Does each video hold one rep or many?
+  - Class balance per exercise × label × view.
+  - Clip lengths.
+
+**Validate:** `.venv/bin/python -m src.inventory --root data/raw --out data/index.csv`. It prints a count table for exercise × label × view and the number of unique subjects (expect about 26). No row should have an empty field.
+
+## M3 · Keypoint extraction (half day, mostly unattended)
+- `src/extract_keypoints.py`: for each row in `index.csv`, run PoseLandmarker on every frame and save `data/keypoints/<video_id>.npy` with shape **(F, 33, 4)** (x, y, z, visibility), NaN where no pose was found.
+- Also save `<video_id>.json` with fps, frame count and the number of frames with no detection.
+- Skip files that are already done, so it can be resumed. Add `--limit N` for smoke tests.
+- `src/viz.py --overlay <video_id>` saves a PNG of skeletons drawn on a few frames, for a visual sanity check.
+
+**Validate:**
+```
+.venv/bin/python -m src.extract_keypoints --index data/index.csv --out data/keypoints --limit 2
+.venv/bin/python -m src.viz --overlay <id>
+```
+Check the PNG by eye. Then run the full extraction and report dropped-frame % per view (expect the side view to be worst).
+
+## M4 · Preprocessing + tests (half day)
+`src/preprocess.py` contains pure numpy functions:
+- `fill_missing` (linear interpolation over NaNs)
+- `normalize` (subtract the hip midpoint; divide by torso length, i.e. the shoulder-mid to hip-mid distance)
+- `resample(seq, T)`
+- `mirror` (negate x and **swap left/right landmark indices**)
+- `windows(seq, T, stride)`: if videos contain many reps, slide fixed windows over them; each window inherits the video label, and video-level predictions average the window logits. This avoids having to build a rep segmenter.
+
+Feature vector per frame: 33 × 3 = 99 dims (drop visibility at first).
+
+`tests/test_preprocess.py`:
+- translating or scaling a synthetic skeleton gives the same normalized output
+- `resample` length equals T
+- `mirror(mirror(x)) == x`
+- the left wrist becomes the right wrist after `mirror`
+- no NaNs remain after `fill_missing`
+
+**Validate:** `.venv/bin/pytest tests/test_preprocess.py -q`
+
+## M5 · Splits + Dataset (2–3 h)
+- `src/data.py`:
+  - `make_splits(index, seed)`: a **subject-wise** split of about 70/15/15, stratified so every exercise × label combination appears in each split. It writes `data/splits.json`, which stays fixed for all experiments.
+  - `KeypointDataset(task="exercise"|"form", views=[...])`
+  - augmentation for training only: mirror, Gaussian jitter, time-stretch
+- `tests/test_data.py`:
+  - no subject appears in two splits
+  - every class appears in each split
+  - a batch has shape `(B, T, 99)`
+  - labels are in range
+
+**Validate:** `.venv/bin/pytest tests/test_data.py -q`
+
+## M6 · Models + sanity tests (half day)
+`src/models.py`, with shape comments on every line:
+- `MLP`: mean+max pool over time → Linear-ReLU-Dropout ×2 → C
+- `GRUClassifier`: GRU (option for LSTM) → last hidden state → Linear → C
+- `TransformerClassifier`: Linear(99→d) + sinusoidal PE → `nn.TransformerEncoder` (2 layers, 4 heads) → mean pool → Linear → C. It also returns attention weights for the visualizations.
+
+`tests/test_models.py`:
+- output shape is `(B, C)`
+- **overfit test:** each model drives the loss to near 0 on a 16-sample batch within 300 steps. This is the standard check that the pipeline can learn.
+
+**Validate:** `.venv/bin/pytest tests/test_models.py -q`
+
+## M7 · Training loop (half day)
+- `src/utils.py`: `set_seed`, `get_device` (mps → cuda → cpu), CSV logger.
+- `src/train.py`:
+  - reads a YAML config and builds the dataset and model
+  - uses Adam, a cosine schedule, weight decay, and `clip_grad_norm_` (for the GRU)
+  - uses class-weighted CE if labels are imbalanced
+  - calls `model.train()` / `model.eval()` correctly
+  - logs train and val loss, accuracy and macro-F1 to `results/<run>/metrics.csv` every epoch
+  - saves `best.pt` by val macro-F1, plus a copy of the config
+- `configs/debug.yaml` (2 epochs, tiny) and `configs/{exercise,form}_{mlp,gru,transformer}.yaml`.
+- `src/plot_curves.py results/<run>` plots train vs val curves, for the over/underfitting diagnosis.
+
+**Validate:** `.venv/bin/python -m src.train --config configs/debug.yaml` finishes, `metrics.csv` has 2 rows, and `best.pt` exists. Then run one real config and check that val metrics beat the majority baseline.
+
+## M8 · Baselines (2–3 h)
+`src/baselines.py`:
+- **Majority class.**
+- **Joint-angle rules** (hand-written, not learned):
+  - squat: minimum knee angle
+  - push-up: hip angle (whether the body stays in a straight line) and the elbow range
+  - curl: elbow range and shoulder drift
+
+Pick the thresholds on **train** only, then report on val.
+
+**Validate:** `.venv/bin/python -m src.baselines --split val` prints accuracy and F1 per task.
+
+## M9 · Main experiments (half day, mostly unattended)
+- `scripts/run_experiments.sh`: tasks {A, B} × models {mlp, gru, transformer} × seeds {0, 1, 2}.
+- `src/summarize.py` writes `results/summary.csv` with the mean ± std of val accuracy and macro-F1.
+- Tune a little on **val only** (T, hidden size, dropout).
+
+**Validate:** `bash scripts/run_experiments.sh && .venv/bin/python -m src.summarize` produces a summary table with 18 runs.
+
+## M10 · Ablations (half day)
+- views: all vs side only
+- **cross-view:** train on 2 views, test on the held-out view, still on held-out subjects
+- augmentation on vs off
+
+All are config flags (`views`, `train_views`, `eval_views`, `augment`) in the same `train.py`.
+
+**Validate:** the new rows appear in `results/summary.csv`.
+
+## M11 · Final test evaluation (1 h, run ONCE)
+- `src/evaluate.py --run <best runs>` evaluates on the test split.
+- Outputs: confusion matrices (PNG), a per-exercise and per-view breakdown, and video-level accuracy if windows were used.
+- Freeze the results into the README.
+
+**Validate:** `.venv/bin/python -m src.evaluate --runs results/<A_best> results/<B_best>` writes `results/test/` (CSV and PNGs).
+
+## M12 · Analysis + failure cases (half day)
+`notebooks/analysis.ipynb`:
+- learning curves
+- transformer attention over time (which frames matter)
+- the worst misclassified clips, with skeleton overlays
+- dropped-landmark % vs error rate per view
+
+**Validate:** the notebook runs top to bottom from a fresh kernel and every figure is saved to `results/figures/`.
+
+## M13 · Demo (half day)
+`demo/run_demo.py --video <path>` or `--webcam`:
+- MediaPipe → buffer of the last T frames → the same preprocessing → both models
+- overlays the skeleton, the predicted exercise and the form verdict with a confidence score
+- keeps a pre-recorded fallback video
+
+**Validate:** `.venv/bin/python demo/run_demo.py --video data/raw/<a test-split video>` shows the correct exercise label. A webcam run gives a live overlay at ≥15 fps.
+
+## M14 · Stretch: Kaggle cross-dataset test (optional)
+- Download and inspect the Kaggle push-up set, and check its license.
+- If it has good/bad labels, evaluate the trained Task B model on it **without retraining**, as a domain-shift test.
+
+**Validate:** a results row "Kaggle push-up (zero-shot)" appears in the README.
+
+## M15 · Docs + presentation (1 day)
+- README: how to run, the results tables, limitations (pose errors, subject count, label subjectivity, faults the keypoints can't see), CC BY 4.0 attribution, and the AI-assistance disclosure.
+- Update `CLAUDE.md`: resolved open decisions and the real commands.
+- Slides follow Data / Model / Objective / Algorithm → results → failures → demo.
+
+**Validate:** in a fresh clone, run `python3.12 -m venv .venv && pip install -r requirements.txt && pytest -q` and check that it passes. Also check that each README number traces to a file in `results/`.
+
+## Schedule (≈1 week)
+- Day 1: M0–M2
+- Day 2: M3–M4
+- Day 3: M5–M7
+- Day 4: M8–M9
+- Day 5: M10–M11
+- Day 6: M12–M13
+- Day 7: M15
+
+M14 only if time allows.
+
+## Risks
+- **Unknown dataset layout:** M2 is a gate. Adapt the inventory parsing and decide between windows and whole-video samples before writing M4/M5.
+- **MediaPipe on Python 3.13:** pinned to 3.12 in M1.
+- **Few subjects for Task B:** report the std over seeds and keep the models small.
+- **MPS op gaps:** set `PYTORCH_ENABLE_MPS_FALLBACK=1`. Models are small, so CPU is fine too.
+
+## End-to-end verification
+1. `pytest -q` passes (preprocess, data, models).
+2. `python -m src.train --config configs/debug.yaml` runs.
+3. `scripts/run_experiments.sh` → `results/summary.csv`.
+4. `python -m src.evaluate` → `results/test/`.
+5. The demo runs on a held-out video.

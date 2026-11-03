@@ -1,0 +1,118 @@
+# CS 462 Deep Learning — Final Project: Exercise Form Evaluator
+
+Individual deep learning project for Rutgers CS 462 (Fall 2026, Prof. Chengzhi Mao).
+It's worth 50/100 of the course grade. The student must be able to **explain every line live**,
+so keep code simple, readable, and close to how the lectures do things.
+
+- **Course reference:** `COURSE_NOTES.md` has topic-by-topic notes, formulas, and the alignment checklist (§11) and project map (§12). Read it before proposing methods.
+- **Source slides:** the `*.pdf` files in this folder (lectures 01–08 + syllabus).
+- **Execution plan:** `plan.md`. **All implementation follows it, one milestone at a time** (see "How we work").
+
+## How we work (follow `plan.md` methodically)
+1. Work on **one milestone at a time, in order** (M0 → M15). Don't start a milestone until the previous one's validation passes. M14 is optional.
+2. Build only the files that milestone lists. No scope from later milestones, no extra features.
+3. Finish every milestone by **running its validation command** and showing the real output. A failing check means the milestone isn't done.
+4. **M2 is a gate:** after the data inventory, stop, report the findings (counts, rep structure, naming), and update this file before writing M3+.
+5. If reality differs from the plan (dataset layout, a library API, results), **stop and propose an edit to `plan.md`** rather than improvising. Keep the plan the source of truth.
+6. When a milestone is done, mark it `✅` in `plan.md` with the date and one line on any deviation, then pause so the student can review before the next one.
+
+## Status
+- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). **No code written yet.** Next up: M0 in `plan.md`.
+- **Data not downloaded yet.** Counts, clip lengths, and whether a video holds one rep or many are unknown until it is. Check these first and update this file.
+- torch isn't installed yet. Dev machine is an Apple M2 Max (32 GB).
+- Presentation: Week 12 (Fri Nov 20) or Week 13 (Wed Nov 25). The artifact is due before the assigned slot. Final exam Dec 4.
+
+## Project
+- **Question:** From pose keypoints alone, can a sequence model tell *which* exercise someone is doing (push-up, squat, bicep curl) and whether the *form* is good or bad, and does it hold up on **unseen people and unseen camera views**?
+- **Data:**
+  - **Primary: Mendeley "Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels"** (https://data.mendeley.com/datasets/kgbb3yn47p/2, CC BY 4.0). We use 3 of its 7 exercises: **push-up, bodyweight squat, alternating dumbbell bicep curl**. 26 subjects, 3 smartphone views (front, side, diagonal), raw MP4, labeled by subject / exercise / good-or-bad.
+  - **Secondary (optional): Kaggle "LSTM Exercise Classification: Push Up Videos"** (https://www.kaggle.com/datasets/mohamadashrafsalama/pushup). **Contents, labels, and license are unverified** (the page needs a login). Look before using. Intended role: a second source for a cross-dataset generalization test on push-ups, not required for the core results.
+- **Pipeline:** video → pretrained pose estimator (MediaPipe Pose) → cached keypoints → normalize → fixed-length sequence → our classifiers.
+- **Model:** (a) MLP baseline on pooled/flattened features, (b) GRU or LSTM, (c) small transformer encoder. Compare all three.
+- **Tasks:** **A** exercise recognition (3-way). **B** form quality (good/bad), reported per exercise.
+- **Objective:** cross-entropy (class-weighted if good/bad is imbalanced). CE = MLE for classification (COURSE_NOTES §2).
+- **Algorithm:** Adam, cosine LR schedule, dropout, weight decay, gradient clipping for the RNN, and keypoint augmentation (mirror, jitter, time-stretch).
+- **Evaluation:** split **by subject**. Accuracy, macro-F1, confusion matrices. Baselines: majority class, a hand-written joint-angle rule, and the MLP. Ablations: model type; all views vs single view; **train on 2 views, test on the held-out view**; with/without augmentation.
+- **Demo:** run on a video file or live webcam: skeleton overlay, predicted exercise, form verdict. Keep a pre-recorded fallback in case the webcam misbehaves during the presentation.
+- **Failure analysis:** occluded landmarks (side view hides the far limbs), view mismatch, subtle faults the keypoints can't show, noisy labels.
+
+### Open decisions (resolve after looking at the data)
+1. Use all three views or start with side view only? Default: all, with a per-view breakdown.
+2. Separate models for A and B, or one 6-class model (exercise × good/bad)? Default: two separate models with the same architecture.
+3. Whether the Kaggle set adds anything (depends on what it actually contains).
+
+## What gets graded (design every choice against this)
+| Criterion | Pts | Implication for us |
+|---|---|---|
+| Technical depth | 15 | MLP vs GRU/LSTM vs transformer on keypoint sequences, implemented and explained correctly |
+| Evaluation & reproducibility | 10 | Subject-wise split, baselines, metrics, one-command runs, fixed seeds, honest limitations |
+| Novelty & demonstration | 10 | Cross-view and cross-person generalization, failure analysis, live demo |
+| Presentation & understanding | 15 | No code the student can't explain; document tensor shapes and design reasons |
+
+## Architecture (planned repo layout)
+```
+DL/
+├── CLAUDE.md            # this file
+├── COURSE_NOTES.md      # lecture notes + alignment checklist + project map
+├── plan.md              # milestone-by-milestone execution plan (source of truth for what to build next)
+├── README.md            # how to run, results table, limitations, AI disclosure, dataset credits
+├── requirements.txt
+├── configs/             # one YAML per experiment (baseline, ablations)
+├── data/                # GITIGNORED: raw/ (videos), keypoints/ (cached .npy)
+├── src/
+│   ├── extract_keypoints.py  # videos -> keypoints (run once, cached)
+│   ├── data.py          # Dataset/DataLoader, subject-wise splits, normalization, augmentation
+│   ├── models.py        # MLP / GRU / transformer; shape comments on every layer
+│   ├── train.py         # training loop: config → model → checkpoints + metrics log
+│   ├── evaluate.py      # loads checkpoint, computes test metrics (run ONCE on test)
+│   └── utils.py         # seed, device, logging helpers
+├── notebooks/           # analysis + visualizations for the presentation
+├── demo/                # video/webcam demo script
+└── results/             # metrics CSV/JSON, plots (checkpoints gitignored)
+```
+Data flow: `data/raw/*.mp4` → `extract_keypoints.py` → `data/keypoints/*.npy` → `train.py` (uses `data.py` + `models.py`, driven by `configs/*.yaml`)
+→ `results/<run_name>/` → `evaluate.py` and notebooks → README results table and slides.
+
+## Engineering decisions
+| # | Decision | Why |
+|---|---|---|
+| 1 | **Plain PyTorch** (`nn.Module` + explicit training loop). No Lightning/HF Trainer | Matches the lecture demos; every step stays explainable in Q&A |
+| 2 | **Device: `mps` → `cuda` → `cpu` fallback** | M2 Max locally; Colab GPU as backup |
+| 3 | **Classify keypoint sequences, not raw pixels** | Tiny inputs train in seconds, so we can run many ablations; and the model sees posture, not background or clothing |
+| 4 | **Pretrained pose estimator (MediaPipe) is a fixed feature extractor** | Training pose estimation from scratch is out of scope. State clearly that it isn't our contribution; our contribution is the classifiers and evaluation. Be ready to explain what it outputs |
+| 5 | **Cache keypoints to disk once** | Extraction is the only slow step (~10–40 s per set); everything after reads small files |
+| 6 | **Split by subject, never by clip or rep** | Reps from one person are near-duplicates, so a random split leaks and inflates accuracy. 26 subjects makes this possible |
+| 7 | **Normalize keypoints: hip-centered, scaled by torso length** | Removes where the person stands and how far they are from the camera |
+| 8 | **Resample every sequence to a fixed length T** (tune on val) | Batching needs equal lengths; avoids masking complexity |
+| 9 | **Compare MLP vs GRU/LSTM vs transformer** | Direct use of lectures 3, 6, 7; the ablation carries the technical-depth and novelty points |
+| 10 | **Train/val/test discipline: tune on val only; test once** | Lecture 01 calls test leakage a "severe violation" |
+| 11 | **Config-driven runs + fixed seeds** | Every reported number regenerable by one command |
+| 12 | **Log train and val metrics every epoch** and plot them | Needed to diagnose under/overfitting (a lecture requirement) |
+| 13 | **Raw videos and keypoints stay out of git** | Size; and the dataset's CC BY 4.0 license requires attribution, which goes in README |
+
+## Commands
+_(Not set up yet: torch isn't installed and no data is downloaded. Update once the environment exists.)_
+```bash
+python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+python -m src.extract_keypoints --src data/raw --out data/keypoints
+python -m src.train --config configs/baseline.yaml
+python -m src.evaluate --run results/<run_name>
+```
+
+## Conventions
+- **Comment tensor shapes** on every layer and reshape, e.g. `# (B, T, 33*3) -> (B, T, H)`.
+- Prefer the lecture's version of a method over a fancier one. Label anything beyond the lectures as **"extension"** and be able to justify it.
+- Explicit is better than clever: no metaprogramming, minimal helper abstractions.
+- Every plot or table in the presentation must be produced by code in this repo.
+- **AI disclosure is required:** keep an "AI assistance" section in README.md listing what Claude Code helped with. The student verifies and can explain all of it.
+
+## Gotchas
+- Call `model.train()` / `model.eval()` correctly; **dropout behaves differently** in each mode.
+- Use `torch.no_grad()` for eval. Call `optimizer.zero_grad()` every step.
+- `nn.CrossEntropyLoss` takes **raw logits**. Don't add a softmax before it.
+- On MPS, some ops are unsupported or slightly nondeterministic. Set `PYTORCH_ENABLE_MPS_FALLBACK=1` if an op is missing.
+- RNNs: use `clip_grad_norm_`. Transformers: add positional encoding (attention alone ignores order, COURSE_NOTES §7).
+- Pose tracking drops or jitters landmarks when a limb is hidden. Fill gaps by interpolation and **count how many frames were dropped per view**; report it.
+- **Mirror augmentation must swap left/right landmark indices**, not just flip x.
+- Labels may be per video, with several reps per video. Check this right after download; it changes how we segment and how many samples we really have.
+- The git repo root is `~/Desktop` (it covers the whole Desktop), not this folder. `DL/.gitignore` covers `data/`; consider `git init` inside `DL/`.

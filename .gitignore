@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.ipynb_checkpoints/
+
+# datasets (large; CC BY 4.0 data is credited in README instead)
+data/
+
+# model checkpoints
+results/**/*.pt
+results/**/*.pth
+
+# lecture slides and syllabus (course material, not ours to redistribute)
+*.pdf
+
+# external model files (MediaPipe .task)
+models_ext/
