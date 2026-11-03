@@ -95,7 +95,8 @@ Feature vector per frame: 33 × 3 = 99 dims (drop visibility at first).
 `src/models.py`, with shape comments on every line:
 - `MLP`: mean+max pool over time → Linear-ReLU-Dropout ×2 → C
 - `GRUClassifier`: GRU (option for LSTM) → last hidden state → Linear → C
-- `TransformerClassifier`: Linear(99→d) + sinusoidal PE → `nn.TransformerEncoder` (2 layers, 4 heads) → mean pool → Linear → C. It also returns attention weights for the visualizations.
+- `TransformerClassifier`: Linear(99→d) + sinusoidal PE → 2 encoder layers (4 heads) → mean pool → Linear → C. It also returns attention weights for the M12 visualization.
+  - `nn.TransformerEncoder` does not return attention weights, so write a small encoder layer ourselves: `nn.MultiheadAttention(need_weights=True)` + residual + LayerNorm + feed-forward (the same block as lecture 7). It returns weights of shape `(B, heads, T, T)`. This is also easier to explain line by line.
 
 `tests/test_models.py`:
 - output shape is `(B, C)`
@@ -155,8 +156,11 @@ All are config flags (`views`, `train_views`, `eval_views`, `augment`) in the sa
 
 ## M12 · Analysis + failure cases (half day)
 `notebooks/analysis.ipynb`:
-- learning curves
-- transformer attention over time (which frames matter)
+- learning curves: train vs val loss and macro-F1 for the best run of each model, with one sentence each diagnosing under/overfitting
+- **attention map slide:** for a few test windows (one good and one bad per exercise), plot
+  - the last layer's attention averaged over heads, as a `T × T` heatmap
+  - "how much attention each frame receives" (column means) as a line under a plot of a key joint angle over time (e.g. knee angle for squat)
+  - the question it answers: does the model attend to the bottom of the rep, where form faults show up? Say honestly if it doesn't. Attention is a hint, not a full explanation
 - the worst misclassified clips, with skeleton overlays
 - dropped-landmark % vs error rate per view
 
