@@ -46,7 +46,7 @@ It should print the versions and `True`.
 
 **Validate:** `.venv/bin/python -m src.inventory --root data/raw --out data/index.csv`. It prints a count table for exercise × label × view and the number of unique subjects (expect about 26). No row should have an empty field.
 
-## M3 · Keypoint extraction (half day, mostly unattended)
+## M3 · Keypoint extraction (half day, mostly unattended) ✅ 2026-11-03 (all 1,042 extracted, 5 h because the Mac slept; ~7.5 s/video awake. Added `--report`. Dropped frames: front 1.0%, diagonal 1.6%, side 2.9%; 16 videos >20%, worst = camera too close)
 - `src/extract_keypoints.py`: for each row in `index.csv`, run PoseLandmarker on every frame and save `data/keypoints/<video_id>.npy` with shape **(F, 33, 4)** (x, y, z, visibility), NaN where no pose was found.
 - Also save `<video_id>.json` with fps, frame count and the number of frames with no detection.
 - Skip files that are already done, so it can be resumed. Add `--limit N` for smoke tests.

@@ -16,3 +16,8 @@ results/**/*.pth
 
 # external model files (MediaPipe .task)
 models_ext/
+
+# run logs
+results/*_log.txt
+# skeleton overlays (large PNGs; regenerate with python -m src.viz --overlay <id>)
+results/overlays/
