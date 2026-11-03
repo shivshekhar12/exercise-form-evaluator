@@ -24,7 +24,7 @@ Paths are relative to `/Users/shivshekhar/Desktop/DL`.
 
 **Validate:** `git -C . rev-parse --show-toplevel` prints `.../Desktop/DL`. `git status` shows no PDFs or data.
 
-## M1 · Environment (30 min)
+## M1 · Environment (30 min) ✅ 2026-11-03 (used pyenv 3.12.9; versions pinned in requirements.txt: torch 2.15.0, mediapipe 1.2.0)
 - `requirements.txt`: `torch`, `mediapipe`, `opencv-python`, `numpy`, `pandas`, `pyyaml`, `scikit-learn`, `matplotlib`, `tqdm`, `pytest`.
 - `python3.12 -m venv .venv` (if 3.12 is missing, run `brew install python@3.12`).
 - Download the MediaPipe Tasks model `pose_landmarker_full.task` into `models_ext/` (gitignored). Use the Tasks `PoseLandmarker` API in VIDEO mode, since the legacy `mp.solutions.pose` API is deprecated.

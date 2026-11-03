@@ -17,9 +17,10 @@ so keep code simple, readable, and close to how the lectures do things.
 6. When a milestone is done, mark it `✅` in `plan.md` with the date and one line on any deviation, then pause so the student can review before the next one.
 
 ## Status
-- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). **No code written yet.** Next up: M0 in `plan.md`.
+- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M1 done (2026-11-03). Next up: M2 (data download + inventory gate) in `plan.md`.
+- GitHub (private): https://github.com/shivshekhar12/exercise-form-evaluator. Commit + push after each milestone. The repo root is now `DL/` itself.
 - **Data not downloaded yet.** Counts, clip lengths, and whether a video holds one rep or many are unknown until it is. Check these first and update this file.
-- torch isn't installed yet. Dev machine is an Apple M2 Max (32 GB).
+- Env: `.venv` on Python 3.12.9 (pyenv), torch 2.15.0 (MPS available), mediapipe 1.2.0. Pose model at `models_ext/pose_landmarker_full.task` (gitignored). Dev machine is an Apple M2 Max (32 GB).
 - Presentation: Week 12 (Fri Nov 20) or Week 13 (Wed Nov 25). The artifact is due before the assigned slot. Final exam Dec 4.
 
 ## Project
@@ -91,9 +92,10 @@ Data flow: `data/raw/*.mp4` → `extract_keypoints.py` → `data/keypoints/*.npy
 | 13 | **Raw videos and keypoints stay out of git** | Size; and the dataset's CC BY 4.0 license requires attribution, which goes in README |
 
 ## Commands
-_(Not set up yet: torch isn't installed and no data is downloaded. Update once the environment exists.)_
+_(Environment is set up. Data isn't downloaded yet, so the commands after the first line don't work yet.)_
 ```bash
-python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+~/.pyenv/versions/3.12.9/bin/python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+curl -L -o models_ext/pose_landmarker_full.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task
 python -m src.extract_keypoints --src data/raw --out data/keypoints
 python -m src.train --config configs/baseline.yaml
 python -m src.evaluate --run results/<run_name>
