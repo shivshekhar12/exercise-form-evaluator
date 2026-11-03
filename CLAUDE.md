@@ -17,20 +17,26 @@ so keep code simple, readable, and close to how the lectures do things.
 6. When a milestone is done, mark it `✅` in `plan.md` with the date and one line on any deviation, then pause so the student can review before the next one.
 
 ## Status
-- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M1 done (2026-11-03). Next up: M2 (data download + inventory gate) in `plan.md`.
+- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M2 done (2026-11-03). Next up: M3 (keypoint extraction) in `plan.md`.
 - GitHub (private): https://github.com/shivshekhar12/exercise-form-evaluator. Commit + push after each milestone. The repo root is now `DL/` itself.
-- **Data not downloaded yet.** Counts, clip lengths, and whether a video holds one rep or many are unknown until it is. Check these first and update this file.
+- **Data (M2 gate findings, 2026-11-03):**
+  - Mendeley set is in `data/raw/Dataset Exercise Quality-wise/<exercise>/<good|bad>/<front|side|diagonal>/subject_NNN_<exercise>_<good|bad>_<view>.mp4`. 1,042 MP4s, 2.9 GB.
+  - Per exercise: push_up 144 clips / 24 subjects, squat 150/25, bicep_curl 150/25, tricep 154/26 (2 side clips missing), back 144/24, abs 150/25, shoulder 150/25. Good/bad balanced per view, so no class weighting needed.
+  - All 15 fps, mixed resolutions and orientations, faces blurred. Median length about 30 s (push-up shorter, about 20 s).
+  - **Each video holds many reps (about 5–10) with one label.** Decision: sliding windows (about 4 s, 50% overlap), each window takes the video's label; video-level prediction averages window logits.
+  - Gym backgrounds have other people in frame, so MediaPipe may track the wrong person. Check in M3.
+  - Kaggle set is in `data/raw/pushups/`: 50 correct + 50 wrong clips, about 3 s, roughly one rep each, 25–30 fps, no subject IDs. `labels/{correct,incorrect}.npy` are precomputed keypoints `(50, 150, 66)` = 150 frames × 33 × (x, y). License still unverified. Test-only use (M14).
 - Env: `.venv` on Python 3.12.9 (pyenv), torch 2.15.0 (MPS available), mediapipe 1.2.0. Pose model at `models_ext/pose_landmarker_full.task` (gitignored). Dev machine is an Apple M2 Max (32 GB).
 - Presentation: Week 12 (Fri Nov 20) or Week 13 (Wed Nov 25). The artifact is due before the assigned slot. Final exam Dec 4.
 
 ## Project
-- **Question:** From pose keypoints alone, can a sequence model tell *which* exercise someone is doing (push-up, squat, bicep curl) and whether the *form* is good or bad, and does it hold up on **unseen people and unseen camera views**?
+- **Question:** From pose keypoints alone, can a sequence model tell *which* exercise someone is doing (7 exercises: push-up, squat, bicep curl, overhead tricep extension, bent-over row, standing abs, shoulder press) and whether the *form* is good or bad, and does it hold up on **unseen people and unseen camera views**?
 - **Data:**
-  - **Primary: Mendeley "Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels"** (https://data.mendeley.com/datasets/kgbb3yn47p/2, CC BY 4.0). We use 3 of its 7 exercises: **push-up, bodyweight squat, alternating dumbbell bicep curl**. 26 subjects, 3 smartphone views (front, side, diagonal), raw MP4, labeled by subject / exercise / good-or-bad.
+  - **Primary: Mendeley "Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels"** (https://data.mendeley.com/datasets/kgbb3yn47p/2, CC BY 4.0). We use **all 7 exercises** (decided at the M2 gate; originally 3). 24–26 subjects per exercise, 3 smartphone views (front, side, diagonal), raw MP4, labeled by subject / exercise / good-or-bad.
   - **Secondary (optional): Kaggle "LSTM Exercise Classification: Push Up Videos"** (https://www.kaggle.com/datasets/mohamadashrafsalama/pushup). **Contents, labels, and license are unverified** (the page needs a login). Look before using. Intended role: a second source for a cross-dataset generalization test on push-ups, not required for the core results.
 - **Pipeline:** video → pretrained pose estimator (MediaPipe Pose) → cached keypoints → normalize → fixed-length sequence → our classifiers.
 - **Model:** (a) MLP baseline on pooled/flattened features, (b) GRU or LSTM, (c) small transformer encoder. Compare all three.
-- **Tasks:** **A** exercise recognition (3-way). **B** form quality (good/bad), reported per exercise.
+- **Tasks:** **A** exercise recognition (7-way). **B** form quality (good/bad), reported per exercise.
 - **Objective:** cross-entropy (class-weighted if good/bad is imbalanced). CE = MLE for classification (COURSE_NOTES §2).
 - **Algorithm:** Adam, cosine LR schedule, dropout, weight decay, gradient clipping for the RNN, and keypoint augmentation (mirror, jitter, time-stretch).
 - **Evaluation:** split **by subject**. Accuracy, macro-F1, confusion matrices. Baselines: majority class, a hand-written joint-angle rule, and the MLP. Ablations: model type; all views vs single view; **train on 2 views, test on the held-out view**; with/without augmentation.
@@ -39,7 +45,7 @@ so keep code simple, readable, and close to how the lectures do things.
 
 ### Open decisions (resolve after looking at the data)
 1. Use all three views or start with side view only? Default: all, with a per-view breakdown.
-2. Separate models for A and B, or one 6-class model (exercise × good/bad)? Default: two separate models with the same architecture.
+2. Separate models for A and B, or one 14-class model (exercise × good/bad)? Default: two separate models with the same architecture.
 3. Whether the Kaggle set adds anything (depends on what it actually contains).
 
 ## What gets graded (design every choice against this)
@@ -116,5 +122,5 @@ python -m src.evaluate --run results/<run_name>
 - RNNs: use `clip_grad_norm_`. Transformers: add positional encoding (attention alone ignores order, COURSE_NOTES §7).
 - Pose tracking drops or jitters landmarks when a limb is hidden. Fill gaps by interpolation and **count how many frames were dropped per view**; report it.
 - **Mirror augmentation must swap left/right landmark indices**, not just flip x.
-- Labels may be per video, with several reps per video. Check this right after download; it changes how we segment and how many samples we really have.
-- The git repo root is `~/Desktop` (it covers the whole Desktop), not this folder. `DL/.gitignore` covers `data/`; consider `git init` inside `DL/`.
+- Labels are per video, with many reps per video. Windows from one video are near-duplicates, so they must always stay in the same split as their subject.
+- The folder name `Dataset Exercise Quality-wise` has spaces; quote paths in shell commands.

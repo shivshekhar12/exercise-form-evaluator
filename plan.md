@@ -4,7 +4,7 @@
 There is no `project.md`. The project spec is the "Project" section of `DL/CLAUDE.md`, plus the lecture map in `DL/COURSE_NOTES.md` §12.
 The goal is an individual CS 462 project, presented Nov 20/25 and graded on technical depth, evaluation and reproducibility, novelty, and live explanation.
 The system takes exercise video, runs a pretrained pose estimator (MediaPipe) to get keypoints, and trains our own classifiers on those keypoints for two tasks:
-- **Task A:** which exercise (push-up / squat / bicep curl)
+- **Task A:** which exercise (7-way: push_up, squat, bicep_curl, tricep, back, abs, shoulder; changed from 3 at the M2 gate)
 - **Task B:** good vs bad form
 
 It compares an MLP, a GRU and a transformer, splits data by subject, and tests generalization to unseen camera views.
@@ -35,9 +35,10 @@ Paths are relative to `/Users/shivshekhar/Desktop/DL`.
 ```
 It should print the versions and `True`.
 
-## M2 · Data download + inventory (GATE) (1–2 h)
-- The user downloads the Mendeley dataset (kgbb3yn47p v2) into `data/raw/mendeley/` and keeps only push-up, squat and bicep curl.
-- `src/inventory.py` walks `data/raw`, parses subject / exercise / view / good-bad from the folder or file names (the format is unknown, so adapt after looking), reads fps, frame count and duration with OpenCV, and writes `data/index.csv`.
+## M2 · Data download + inventory (GATE) (1–2 h) ✅ 2026-11-03 (all 7 exercises; labels taken from folders because one file is misnamed `subject_003_bicep_good_side`; 5 clips are under 4 s, handle in M4)
+- The user downloads the Mendeley dataset (kgbb3yn47p v2). It landed in `data/raw/Dataset Exercise Quality-wise/` with all 7 exercises; we keep all 7.
+- `src/inventory.py` walks that folder, parses subject / exercise / view / good-bad from the file names (`subject_003_squat_good_side.mp4`, under `<exercise>/<good|bad>/<view>/`), reads fps, frame count and duration with OpenCV, and writes `data/index.csv`. The Kaggle set (`data/raw/pushups/`) is not indexed here; it belongs to M14.
+- **Gate findings (2026-11-03):** 1,042 videos, 24–26 subjects per exercise, balanced good/bad per view, all 15 fps, median clip length about 30 s. **Each video holds many reps with one label**, so M4 uses sliding windows (about 4 s, 50% overlap), each inheriting the video's label.
 - **Decisions to make here, then record in `CLAUDE.md`:**
   - Does each video hold one rep or many?
   - Class balance per exercise × label × view.
@@ -123,6 +124,7 @@ Feature vector per frame: 33 × 3 = 99 dims (drop visibility at first).
   - squat: minimum knee angle
   - push-up: hip angle (whether the body stays in a straight line) and the elbow range
   - curl: elbow range and shoulder drift
+  - the other 4 exercises (tricep, back, abs, shoulder): one simple angle rule each, written after M3 when we can look at real keypoints
 
 Pick the thresholds on **train** only, then report on val.
 
