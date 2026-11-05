@@ -68,9 +68,14 @@ DL/
 ├── README.md            # how to run, results table, limitations, AI disclosure, dataset credits
 ├── requirements.txt
 ├── configs/             # one YAML per experiment (baseline, ablations)
-├── data/                # GITIGNORED: raw/ (videos), keypoints/ (cached .npy)
+├── data/                # GITIGNORED: raw/ (videos), keypoints/ (cached .npy), index.csv
+├── models_ext/          # GITIGNORED: MediaPipe pose_landmarker_full.task
+├── tests/               # pytest: preprocessing, data, models
+├── scripts/             # run_experiments.sh
 ├── src/
-│   ├── extract_keypoints.py  # videos -> keypoints (run once, cached)
+│   ├── inventory.py     # videos -> data/index.csv (labels from folders, fps/frames from OpenCV)   [done]
+│   ├── extract_keypoints.py  # videos -> keypoints (run once, cached); --report for dropped frames [done]
+│   ├── viz.py           # skeleton overlay PNGs for eyeball checks                                [done]
 │   ├── data.py          # Dataset/DataLoader, subject-wise splits, normalization, augmentation
 │   ├── models.py        # MLP / GRU / transformer; shape comments on every layer
 │   ├── train.py         # training loop: config → model → checkpoints + metrics log
@@ -101,11 +106,14 @@ Data flow: `data/raw/*.mp4` → `extract_keypoints.py` → `data/keypoints/*.npy
 | 13 | **Raw videos and keypoints stay out of git** | Size; and the dataset's CC BY 4.0 license requires attribution, which goes in README |
 
 ## Commands
-_(Environment is set up. Data isn't downloaded yet, so the commands after the first line don't work yet.)_
+_(Working through M3. The train/evaluate lines are placeholders until M7/M11 exist.)_
 ```bash
 ~/.pyenv/versions/3.12.9/bin/python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 curl -L -o models_ext/pose_landmarker_full.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task
-python -m src.extract_keypoints --src data/raw --out data/keypoints
+python -m src.inventory --root data/raw --out data/index.csv               # M2: index the videos
+python -m src.extract_keypoints --index data/index.csv --out data/keypoints  # M3: ~2 h awake, resumable
+python -m src.extract_keypoints --report                                     # dropped-frame % per view
+python -m src.viz --overlay subject_003_squat_good_side                      # skeleton PNG in results/overlays/
 python -m src.train --config configs/baseline.yaml
 python -m src.evaluate --run results/<run_name>
 ```

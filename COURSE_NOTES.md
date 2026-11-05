@@ -366,7 +366,7 @@ Use this to keep the project inside what the course actually covers:
 
 ## 12. Project map: Exercise form evaluator → lectures
 
-Project: classify push-up / squat / bicep curl from pose keypoints, and judge good vs bad form (details in `CLAUDE.md`).
+Project: classify 7 exercises (push-up, squat, bicep curl, tricep extension, bent-over row, standing abs, shoulder press) from pose keypoints, and judge good vs bad form (details in `CLAUDE.md`).
 
 | Project piece | Lecture / section | Be able to explain |
 |---|---|---|
