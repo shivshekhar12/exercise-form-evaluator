@@ -124,17 +124,24 @@ def mirror(seq):
     return flipped.reshape(shape)
 
 
+def window_starts(F, T=WINDOW_T, stride=WINDOW_STRIDE):
+    """First frame of each window in a video of F frames: 0, stride, 2*stride, ...
+    Up to stride-1 frames at the end are left out. A video shorter than T gets one window at 0."""
+    if F < T:
+        return [0]
+    return list(range(0, F - T + 1, stride))
+
+
 def windows(seq, T=WINDOW_T, stride=WINDOW_STRIDE):
     """(F, D) -> (N, T, D). Overlapping windows of T frames, starting every `stride` frames.
 
-    Each window becomes one training sample with its video's label. Up to stride-1 frames at the end
-    are left out. A video shorter than T becomes a single window, stretched to T frames.
+    Each window becomes one training sample with its video's label.
+    A video shorter than T becomes a single window, stretched to T frames.
     """
     F = len(seq)
     if F < T:
-        return resample(seq, T)[None]                        # (1, T, D)
-    starts = range(0, F - T + 1, stride)
-    return np.stack([seq[s:s + T] for s in starts])          # (N, T, D)
+        return resample(seq, T)[None]                                 # (1, T, D)
+    return np.stack([seq[s:s + T] for s in window_starts(F, T, stride)])  # (N, T, D)
 
 
 def prepare(keypoints, width, height):

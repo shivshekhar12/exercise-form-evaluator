@@ -32,6 +32,7 @@ python -m src.inventory --root data/raw --out data/index.csv
 #    about 7.5 s per video (~2 h total); resumable if stopped
 python -m src.extract_keypoints --index data/index.csv --out data/keypoints
 python -m src.extract_keypoints --report               # dropped-frame % per exercise x view
+python -m src.check_data                               # data checks: junk frames, torso scale, jumps, window counts
 python -m src.viz --overlay subject_003_squat_good_side # skeleton check -> results/overlays/
 python -m src.viz --video subject_003_squat_good_side   # same, as a full MP4 (plays in QuickTime)
 
@@ -68,7 +69,7 @@ _To be completed. Seen so far:_
 Claude Code (Anthropic) was used throughout. The author reviewed all of it and can explain each part.
 - Planning: project plan (`plan.md`), course notes (`COURSE_NOTES.md`), project instructions (`CLAUDE.md`).
 - Environment setup: `requirements.txt` and the venv.
-- Code written with Claude Code: `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests).
+- Code written with Claude Code: `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README).
 - Data checks: inspecting the dataset layout and the skeleton overlays, and choosing the junk-frame thresholds and the 3D torso scale from measurements on the data.
 
 _This list is updated at each milestone._
