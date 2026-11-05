@@ -106,7 +106,7 @@ Data flow: `data/raw/*.mp4` → `extract_keypoints.py` → `data/keypoints/*.npy
 | 13 | **Raw videos and keypoints stay out of git** | Size; and the dataset's CC BY 4.0 license requires attribution, which goes in README |
 
 ## Commands
-_(Working through M3. The train/evaluate lines are placeholders until M7/M11 exist.)_
+_(M0–M3 commands work. The train/evaluate lines are placeholders until M7/M11 exist.)_
 ```bash
 ~/.pyenv/versions/3.12.9/bin/python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 curl -L -o models_ext/pose_landmarker_full.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task
