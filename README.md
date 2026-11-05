@@ -4,7 +4,7 @@ Classifies which of 7 exercises someone is doing and whether their form is good 
 from pose keypoints extracted from video. Compares an MLP, a GRU/LSTM, and a small transformer, and tests
 generalization to unseen people and unseen camera views.
 
-**Status:** data pipeline done (inventory, keypoint extraction, preprocessing: milestones M0–M4 in `plan.md`). Models and results not yet.
+**Status:** data pipeline done (inventory, keypoint extraction, preprocessing, subject-wise split + Dataset: milestones M0–M5 in `plan.md`). Models and results not yet.
 
 ## Data
 - **Mendeley Data: "A Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels"**, v2, CC BY 4.0. https://data.mendeley.com/datasets/kgbb3yn47p/2
@@ -36,7 +36,10 @@ python -m src.check_data                               # data checks: junk frame
 python -m src.viz --overlay subject_003_squat_good_side # skeleton check -> results/overlays/
 python -m src.viz --video subject_003_squat_good_side   # same, as a full MP4 (plays in QuickTime)
 
-# 4. preprocessing unit tests (gap filling, normalization, mirroring, windows)
+# 4. fixed subject-wise train/val/test split -> data/splits.json
+python -m src.data --index data/index.csv --out data/splits.json --seed 0
+
+# 5. unit tests (preprocessing, splits, dataset)
 pytest -q
 ```
 _Training and evaluation commands will be added as those milestones are built._
@@ -52,6 +55,13 @@ Dropped frames (no person found): front 1.0%, diagonal 1.6%, side 2.9%.
 Per video: drop garbage frames (low visibility or skeleton off-screen, 0.39% of frames) → fill missing frames
 by linear interpolation → fix the aspect ratio → center on the hips → divide by the 3D torso length → 99 features
 per frame (33 landmarks × x, y, z) → 4 s windows (60 frames) with 50% overlap. 13,324 windows in total.
+
+## Train / val / test split (`src/data.py`)
+Split **by subject**, so no person appears in two splits. Windows from one person, and especially from one video,
+are near-duplicates, so a random split would leak. 26 subjects → 18 train / 4 val / 4 test. The 2 subjects who
+did not do every exercise always go to train, so val and test are 4 complete people each (168 videos, 84 good /
+84 bad, 56 per view). Training-only augmentation: mirror (with left/right swap), Gaussian jitter, time-stretch
+(0.8–1.2×).
 Each window takes its video's label.
 
 ## Results
@@ -69,7 +79,7 @@ _To be completed. Seen so far:_
 Claude Code (Anthropic) was used throughout. The author reviewed all of it and can explain each part.
 - Planning: project plan (`plan.md`), course notes (`COURSE_NOTES.md`), project instructions (`CLAUDE.md`).
 - Environment setup: `requirements.txt` and the venv.
-- Code written with Claude Code: `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README).
+- Code written with Claude Code: `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests).
 - Data checks: inspecting the dataset layout and the skeleton overlays, and choosing the junk-frame thresholds and the 3D torso scale from measurements on the data.
 
 _This list is updated at each milestone._

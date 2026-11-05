@@ -17,7 +17,7 @@ so keep code simple, readable, and close to how the lectures do things.
 6. When a milestone is done, mark it `✅` in `plan.md` with the date and one line on any deviation, then pause so the student can review before the next one.
 
 ## Status
-- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4 done (2026-11-05). Next up: M5 (splits + Dataset) in `plan.md`.
+- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05). Next up: M6 (models + sanity tests) in `plan.md`.
 - GitHub (private): https://github.com/shivshekhar12/exercise-form-evaluator. Commit + push after each milestone. The repo root is now `DL/` itself.
 - **Data (M2 gate findings, 2026-11-03):**
   - Mendeley set is in `data/raw/Dataset Exercise Quality-wise/<exercise>/<good|bad>/<front|side|diagonal>/subject_NNN_<exercise>_<good|bad>_<view>.mp4`. 1,042 MP4s, 2.9 GB.
@@ -80,7 +80,9 @@ DL/
 │   ├── inventory.py     # videos -> data/index.csv (labels from folders, fps/frames from OpenCV)   [done]
 │   ├── extract_keypoints.py  # videos -> keypoints (run once, cached); --report for dropped frames [done]
 │   ├── viz.py           # skeleton overlay PNGs for eyeball checks                                [done]
-│   ├── data.py          # Dataset/DataLoader, subject-wise splits, normalization, augmentation
+│   ├── preprocess.py    # junk filter, gap fill, normalize, mirror, windows (pure numpy)          [done]
+│   ├── check_data.py    # recomputes every data number quoted in the docs                       [done]
+│   ├── data.py          # subject-wise splits (data/splits.json) + KeypointDataset + augmentation  [done]
 │   ├── models.py        # MLP / GRU / transformer; shape comments on every layer
 │   ├── train.py         # training loop: config → model → checkpoints + metrics log
 │   ├── evaluate.py      # loads checkpoint, computes test metrics (run ONCE on test)
@@ -118,6 +120,7 @@ python -m src.inventory --root data/raw --out data/index.csv               # M2:
 python -m src.extract_keypoints --index data/index.csv --out data/keypoints  # M3: ~2 h awake, resumable
 python -m src.extract_keypoints --report                                     # dropped-frame % per view
 python -m src.check_data                                                     # every other data number quoted in the docs
+python -m src.data --index data/index.csv --out data/splits.json --seed 0   # M5: fixed subject-wise split (18/4/4)
 python -m src.viz --overlay subject_003_squat_good_side                      # skeleton PNG in results/overlays/
 python -m src.viz --video subject_003_squat_good_side                        # full MP4 with skeleton, same folder
 python -m src.train --config configs/baseline.yaml

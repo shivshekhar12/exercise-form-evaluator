@@ -89,7 +89,7 @@ Feature vector per frame: 33 × 3 = 99 dims (drop visibility at first).
 
 (added 2026-11-05, after M4) `src/check_data.py`: one command that recomputes every data number quoted in the docs (junk %, 2D vs 3D torso, jumps, window counts, the subject_010 squat check, timing). Validated by running it; the numbers match the docs.
 
-## M5 · Splits + Dataset (build ~30 min · your review ~30 min)
+## M5 · Splits + Dataset (build ~30 min · your review ~30 min) ✅ 2026-11-05 (the 2 incomplete subjects, 25 and 26, always go to train so val/test are 4 complete people each; augmentation lives in __getitem__; split = 18/4/4 subjects)
 - `src/data.py`:
   - `make_splits(index, seed)`: a **subject-wise** split of about 70/15/15, stratified so every exercise × label combination appears in each split. It writes `data/splits.json`, which stays fixed for all experiments.
   - `KeypointDataset(task="exercise"|"form", views=[...])`
