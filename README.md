@@ -33,6 +33,7 @@ python -m src.inventory --root data/raw --out data/index.csv
 python -m src.extract_keypoints --index data/index.csv --out data/keypoints
 python -m src.extract_keypoints --report               # dropped-frame % per exercise x view
 python -m src.viz --overlay subject_003_squat_good_side # skeleton check -> results/overlays/
+python -m src.viz --video subject_003_squat_good_side   # same, as a full MP4 (plays in QuickTime)
 ```
 _Training and evaluation commands will be added as those milestones are built._
 
@@ -57,7 +58,7 @@ _To be completed. Seen so far:_
 Claude Code (Anthropic) was used throughout. The author reviewed all of it and can explain each part.
 - Planning: project plan (`plan.md`), course notes (`COURSE_NOTES.md`), project instructions (`CLAUDE.md`).
 - Environment setup: `requirements.txt` and the venv.
-- Code written with Claude Code: `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlays).
+- Code written with Claude Code: `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos).
 - Data checks: inspecting the dataset layout and the skeleton overlays.
 
 _This list is updated at each milestone._

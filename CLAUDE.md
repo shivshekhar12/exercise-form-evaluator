@@ -114,6 +114,7 @@ python -m src.inventory --root data/raw --out data/index.csv               # M2:
 python -m src.extract_keypoints --index data/index.csv --out data/keypoints  # M3: ~2 h awake, resumable
 python -m src.extract_keypoints --report                                     # dropped-frame % per view
 python -m src.viz --overlay subject_003_squat_good_side                      # skeleton PNG in results/overlays/
+python -m src.viz --video subject_003_squat_good_side                        # full MP4 with skeleton, same folder
 python -m src.train --config configs/baseline.yaml
 python -m src.evaluate --run results/<run_name>
 ```

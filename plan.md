@@ -51,6 +51,7 @@ It should print the versions and `True`.
 - Also save `<video_id>.json` with fps, frame count and the number of frames with no detection.
 - Skip files that are already done, so it can be resumed. Add `--limit N` for smoke tests.
 - `src/viz.py --overlay <video_id>` saves a PNG of skeletons drawn on a few frames, for a visual sanity check.
+- (added 2026-11-05) `src/viz.py --video <video_id>` saves the full video as an H.264 MP4 with the skeleton on every frame. Used for checking by eye, failure-analysis clips, and the M13 pre-recorded fallback.
 
 **Validate:**
 ```
