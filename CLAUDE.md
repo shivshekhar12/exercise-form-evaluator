@@ -17,7 +17,7 @@ so keep code simple, readable, and close to how the lectures do things.
 6. When a milestone is done, mark it `✅` in `plan.md` with the date and one line on any deviation, then pause so the student can review before the next one.
 
 ## Status
-- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03). Next up: M4 (preprocessing + tests) in `plan.md`.
+- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4 done (2026-11-05). Next up: M5 (splits + Dataset) in `plan.md`.
 - GitHub (private): https://github.com/shivshekhar12/exercise-form-evaluator. Commit + push after each milestone. The repo root is now `DL/` itself.
 - **Data (M2 gate findings, 2026-11-03):**
   - Mendeley set is in `data/raw/Dataset Exercise Quality-wise/<exercise>/<good|bad>/<front|side|diagonal>/subject_NNN_<exercise>_<good|bad>_<view>.mp4`. 1,042 MP4s, 2.9 GB.
@@ -27,7 +27,11 @@ so keep code simple, readable, and close to how the lectures do things.
   - Gym backgrounds have other people in frame. In the M3 checks MediaPipe tracked the right person.
 - **Keypoints (M3, 2026-11-03):** all 1,042 in `data/keypoints/<video_id>.npy` (F, 33, 4), 231 MB. Show the dropped-frame table with `python -m src.extract_keypoints --report`. Dropped frames: front 1.0%, diagonal 1.6%, side 2.9% (push-up is the exception: front is worst, 3.4%). 16 videos are >20% dropped, 2 are >50%.
   - Failure modes seen: camera too close, so the body is cut off (`subject_024_tricep_good_side`, 67% dropped); an occasional wrong skeleton when bending over; setup/rest frames at the start and end of a video (e.g. getting up from a push-up) that still carry the video's label.
-  - To check in M4: `subject_010_squat_bad_side` looked like standing in every sampled frame. Plot its knee angle over time before trusting the label.
+  - `subject_010_squat_bad_side` looked like standing in the 6 sampled frames, but its knee angle goes 177° → deep bends repeatedly, so it does contain squats. Label kept.
+- **Preprocessing (M4, 2026-11-05):** `src/preprocess.py`, `prepare()` gives `(F, 99)`; `windows()` gives `(N, 60, 99)`. 13,324 windows in total (push_up has the fewest, 1,287, because its videos are shorter).
+  - Junk-frame filter (mean body visibility < 0.5 or a body joint outside [-0.5, 1.5]) removes 0.39% of frames.
+  - Torso length is measured in **3D**: in 2D, front-view push-ups have a near-zero torso and values blew up to 70×. With 3D, every video stays under 7 torso lengths.
+  - Known leftover: about 50 videos (5%) have a sudden skeleton jump across a missing frame with normal-looking visibility, so the filter can't catch it. Left as is; listed in README limitations.
   - Kaggle set is in `data/raw/pushups/`: 50 correct + 50 wrong clips, about 3 s, roughly one rep each, 25–30 fps, no subject IDs. `labels/{correct,incorrect}.npy` are precomputed keypoints `(50, 150, 66)` = 150 frames × 33 × (x, y). License still unverified. Test-only use (M14).
 - Env: `.venv` on Python 3.12.9 (pyenv), torch 2.15.0 (MPS available), mediapipe 1.2.0. Pose model at `models_ext/pose_landmarker_full.task` (gitignored). Dev machine is an Apple M2 Max (32 GB).
 - Presentation: Week 12 (Fri Nov 20) or Week 13 (Wed Nov 25). The artifact is due before the assigned slot. Final exam Dec 4.

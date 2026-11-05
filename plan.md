@@ -60,13 +60,19 @@ It should print the versions and `True`.
 ```
 Check the PNG by eye. Then run the full extraction and report dropped-frame % per view (expect the side view to be worst).
 
-## M4 · Preprocessing + tests (half day)
+## M4 · Preprocessing + tests (half day) ✅ 2026-11-05 (added mark_junk, aspect-ratio fix, 3D torso scale, prepare(); 13,324 windows; ~5% of videos keep an uncatchable skeleton jump)
 `src/preprocess.py` contains pure numpy functions:
+- (added 2026-11-05) `mark_junk`: set a frame to NaN when MediaPipe returned a pose but it is garbage, i.e. the 12 body landmarks' mean visibility is < 0.5 or any body landmark is outside [-0.5, 1.5]. Found in the M3 checks: blurred camera frames give skeletons that shoot off-screen. The rule flags 0.39% of frames.
 - `fill_missing` (linear interpolation over NaNs)
 - `normalize` (subtract the hip midpoint; divide by torso length, i.e. the shoulder-mid to hip-mid distance)
+  - (added 2026-11-05) first multiply x (and z) by width/height, because MediaPipe's x is a fraction of the width and y a fraction of the height. Without this, portrait and landscape videos give differently stretched skeletons.
+  - (added 2026-11-05) torso length measured in 3D (with z), not 2D: in front-view push-ups the torso points at the camera, its 2D length is about 0, and the 2D version blew values up to 70 torso lengths. 3D keeps every video under 3.5.
+  - (added 2026-11-05) one torso length per video (the median over frames), not per frame. A per-frame scale would cancel real motion, e.g. the torso looking shorter when bending forward in a row.
 - `resample(seq, T)`
 - `mirror` (negate x and **swap left/right landmark indices**)
 - `windows(seq, T, stride)`: if videos contain many reps, slide fixed windows over them; each window inherits the video label, and video-level predictions average the window logits. This avoids having to build a rep segmenter.
+  - Default T = 60 frames (4 s at 15 fps), stride = 30 (50% overlap). A video shorter than T (5 clips) becomes one window, resampled to T.
+- `prepare(keypoints, width, height)`: the steps above in order (mark_junk → fill_missing → normalize), giving `(F, 99)`.
 
 Feature vector per frame: 33 × 3 = 99 dims (drop visibility at first).
 
@@ -76,6 +82,8 @@ Feature vector per frame: 33 × 3 = 99 dims (drop visibility at first).
 - `mirror(mirror(x)) == x`
 - the left wrist becomes the right wrist after `mirror`
 - no NaNs remain after `fill_missing`
+- `mark_junk` removes an off-screen frame and keeps a normal one
+- `windows` gives the expected count and shape, and a short video gives exactly one window
 
 **Validate:** `.venv/bin/pytest tests/test_preprocess.py -q`
 
