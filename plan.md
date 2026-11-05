@@ -87,7 +87,7 @@ Feature vector per frame: 33 × 3 = 99 dims (drop visibility at first).
 
 **Validate:** `.venv/bin/pytest tests/test_preprocess.py -q`
 
-## M5 · Splits + Dataset (2–3 h)
+## M5 · Splits + Dataset (build ~30 min · your review ~30 min)
 - `src/data.py`:
   - `make_splits(index, seed)`: a **subject-wise** split of about 70/15/15, stratified so every exercise × label combination appears in each split. It writes `data/splits.json`, which stays fixed for all experiments.
   - `KeypointDataset(task="exercise"|"form", views=[...])`
@@ -100,7 +100,7 @@ Feature vector per frame: 33 × 3 = 99 dims (drop visibility at first).
 
 **Validate:** `.venv/bin/pytest tests/test_data.py -q`
 
-## M6 · Models + sanity tests (half day)
+## M6 · Models + sanity tests (build ~45 min · your review ~1.5 h, the most Q&A-heavy file)
 `src/models.py`, with shape comments on every line:
 - `MLP`: mean+max pool over time → Linear-ReLU-Dropout ×2 → C
 - `GRUClassifier`: GRU (option for LSTM) → last hidden state → Linear → C
@@ -113,7 +113,7 @@ Feature vector per frame: 33 × 3 = 99 dims (drop visibility at first).
 
 **Validate:** `.venv/bin/pytest tests/test_models.py -q`
 
-## M7 · Training loop (half day)
+## M7 · Training loop (build ~45 min · your review ~1 h)
 - `src/utils.py`: `set_seed`, `get_device` (mps → cuda → cpu), CSV logger.
 - `src/train.py`:
   - reads a YAML config and builds the dataset and model
@@ -127,7 +127,7 @@ Feature vector per frame: 33 × 3 = 99 dims (drop visibility at first).
 
 **Validate:** `.venv/bin/python -m src.train --config configs/debug.yaml` finishes, `metrics.csv` has 2 rows, and `best.pt` exists. Then run one real config and check that val metrics beat the majority baseline.
 
-## M8 · Baselines (2–3 h)
+## M8 · Baselines (build ~45 min · your review ~30 min)
 `src/baselines.py`:
 - **Majority class.**
 - **Joint-angle rules** (hand-written, not learned):
@@ -140,14 +140,14 @@ Pick the thresholds on **train** only, then report on val.
 
 **Validate:** `.venv/bin/python -m src.baselines --split val` prints accuracy and F1 per task.
 
-## M9 · Main experiments (half day, mostly unattended)
+## M9 · Main experiments (build ~20 min · compute ~1 h unattended · your review ~30 min)
 - `scripts/run_experiments.sh`: tasks {A, B} × models {mlp, gru, transformer} × seeds {0, 1, 2}.
 - `src/summarize.py` writes `results/summary.csv` with the mean ± std of val accuracy and macro-F1.
 - Tune a little on **val only** (T, hidden size, dropout).
 
 **Validate:** `bash scripts/run_experiments.sh && .venv/bin/python -m src.summarize` produces a summary table with 18 runs.
 
-## M10 · Ablations (half day)
+## M10 · Ablations (build ~20 min · compute ~1 h unattended · your review ~30 min)
 - views: all vs side only
 - **cross-view:** train on 2 views, test on the held-out view, still on held-out subjects
 - augmentation on vs off
@@ -156,14 +156,14 @@ All are config flags (`views`, `train_views`, `eval_views`, `augment`) in the sa
 
 **Validate:** the new rows appear in `results/summary.csv`.
 
-## M11 · Final test evaluation (1 h, run ONCE)
+## M11 · Final test evaluation (~20 min, run ONCE)
 - `src/evaluate.py --run <best runs>` evaluates on the test split.
 - Outputs: confusion matrices (PNG), a per-exercise and per-view breakdown, and video-level accuracy if windows were used.
 - Freeze the results into the README.
 
 **Validate:** `.venv/bin/python -m src.evaluate --runs results/<A_best> results/<B_best>` writes `results/test/` (CSV and PNGs).
 
-## M12 · Analysis + failure cases (half day)
+## M12 · Analysis + failure cases (build ~1.5 h · your review ~1 h: you must be able to interpret every figure)
 `notebooks/analysis.ipynb`:
 - learning curves: train vs val loss and macro-F1 for the best run of each model, with one sentence each diagnosing under/overfitting
 - **attention map slide:** for a few test windows (one good and one bad per exercise), plot
@@ -175,7 +175,7 @@ All are config flags (`views`, `train_views`, `eval_views`, `augment`) in the sa
 
 **Validate:** the notebook runs top to bottom from a fresh kernel and every figure is saved to `results/figures/`.
 
-## M13 · Demo (half day)
+## M13 · Demo (build ~1 h · ~1 h with you at the webcam)
 `demo/run_demo.py --video <path>` or `--webcam`:
 - MediaPipe → buffer of the last T frames → the same preprocessing → both models
 - overlays the skeleton, the predicted exercise and the form verdict with a confidence score
@@ -183,29 +183,38 @@ All are config flags (`views`, `train_views`, `eval_views`, `augment`) in the sa
 
 **Validate:** `.venv/bin/python demo/run_demo.py --video data/raw/<a test-split video>` shows the correct exercise label. A webcam run gives a live overlay at ≥15 fps.
 
-## M14 · Stretch: Kaggle cross-dataset test (optional)
+## M14 · Stretch: Kaggle cross-dataset test (optional, ~1 h)
 - Download and inspect the Kaggle push-up set, and check its license.
 - If it has good/bad labels, evaluate the trained Task B model on it **without retraining**, as a domain-shift test.
 
 **Validate:** a results row "Kaggle push-up (zero-shot)" appears in the README.
 
-## M15 · Docs + presentation (1 day)
+## M15 · Docs + presentation (README ~30 min by Claude · slides + rehearsal ~1–2 days, mostly you)
 - README: how to run, the results tables, limitations (pose errors, subject count, label subjectivity, faults the keypoints can't see), CC BY 4.0 attribution, and the AI-assistance disclosure.
 - Update `CLAUDE.md`: resolved open decisions and the real commands.
 - Slides follow Data / Model / Objective / Algorithm → results → failures → demo.
 
 **Validate:** in a fresh clone, run `python3.12 -m venv .venv && pip install -r requirements.txt && pytest -q` and check that it passes. Also check that each README number traces to a file in `results/`.
 
-## Schedule (≈1 week)
-- Day 1: M0–M2
-- Day 2: M3–M4
-- Day 3: M5–M7
-- Day 4: M8–M9
-- Day 5: M10–M11
-- Day 6: M12–M13
-- Day 7: M15
+## Schedule (revised 2026-11-05: Claude builds, the student reviews)
+Building is fast, so the bottleneck is the student understanding each piece. A milestone counts as finished only
+after the student has reviewed it and can explain it. Estimates are per milestone heading: build / review / compute.
 
-M14 only if time allows.
+| Date | Work | Student's part |
+|---|---|---|
+| Nov 3 | M0–M3 ✅ | |
+| Nov 5 (Thu) | M4 ✅, M5 | review preprocess.py + the dataset/split code |
+| Nov 6 (Fri) | M6, M7 | review models.py carefully (GRU gates, attention shapes); train one model |
+| Nov 7–8 (weekend) | M8, M9, M10 (runs unattended) | review baselines; read the results table |
+| Nov 9 (Mon) | M11 (test once), M12 | interpret every figure in your own words |
+| Nov 10 (Tue) | M13 demo | test the webcam demo yourself; record the fallback video |
+| Nov 11–12 | buffer: M14 (optional), fixes, anything that slipped | |
+| Nov 13–18 | M15: README by Claude; **slides and rehearsal by you** | explain every file out loud at least once; practice Q&A |
+| Nov 19 | rest / final run-through | |
+| **Nov 20 (Fri)** | **Presentation** (or Nov 25 if assigned Week 13) | |
+
+That leaves about a week of slack before Nov 20 for review and rehearsal, which is where most of the 15
+presentation-and-understanding points come from.
 
 ## Risks
 - **Unknown dataset layout:** M2 is a gate. Adapt the inventory parsing and decide between windows and whole-video samples before writing M4/M5.
