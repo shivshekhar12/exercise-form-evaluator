@@ -102,7 +102,7 @@ Feature vector per frame: 33 × 3 = 99 dims (drop visibility at first).
 
 **Validate:** `.venv/bin/pytest tests/test_data.py -q`
 
-## M6 · Models + sanity tests (build ~45 min · your review ~1.5 h, the most Q&A-heavy file)
+## M6 · Models + sanity tests (build ~45 min · your review ~1.5 h, the most Q&A-heavy file) ✅ 2026-11-07 (transformer returns attention only with return_attention=True so all models share forward(x) -> logits; added an LSTM option test and a "PE makes order matter" test)
 `src/models.py`, with shape comments on every line:
 - `MLP`: mean+max pool over time → Linear-ReLU-Dropout ×2 → C
 - `GRUClassifier`: GRU (option for LSTM) → last hidden state → Linear → C

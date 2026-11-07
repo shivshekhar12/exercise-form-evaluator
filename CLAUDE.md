@@ -17,7 +17,7 @@ so keep code simple, readable, and close to how the lectures do things.
 6. When a milestone is done, mark it `✅` in `plan.md` with the date and one line on any deviation, then pause so the student can review before the next one.
 
 ## Status
-- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05). Next up: M6 (models + sanity tests) in `plan.md`.
+- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05), M6 done (2026-11-07). Next up: M7 (training loop) in `plan.md`.
 - GitHub (private): https://github.com/shivshekhar12/exercise-form-evaluator. Commit + push after each milestone. The repo root is now `DL/` itself.
 - **Data (M2 gate findings, 2026-11-03):**
   - Mendeley set is in `data/raw/Dataset Exercise Quality-wise/<exercise>/<good|bad>/<front|side|diagonal>/subject_NNN_<exercise>_<good|bad>_<view>.mp4`. 1,042 MP4s, 2.9 GB.
@@ -83,7 +83,7 @@ DL/
 │   ├── preprocess.py    # junk filter, gap fill, normalize, mirror, windows (pure numpy)          [done]
 │   ├── check_data.py    # recomputes every data number quoted in the docs                       [done]
 │   ├── data.py          # subject-wise splits (data/splits.json) + KeypointDataset + augmentation  [done]
-│   ├── models.py        # MLP / GRU / transformer; shape comments on every layer
+│   ├── models.py        # MLP / GRU(LSTM) / transformer with own encoder layer (attention maps)     [done]
 │   ├── train.py         # training loop: config → model → checkpoints + metrics log
 │   ├── evaluate.py      # loads checkpoint, computes test metrics (run ONCE on test)
 │   └── utils.py         # seed, device, logging helpers
