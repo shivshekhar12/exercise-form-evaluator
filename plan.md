@@ -115,7 +115,7 @@ Feature vector per frame: 33 × 3 = 99 dims (drop visibility at first).
 
 **Validate:** `.venv/bin/pytest tests/test_models.py -q`
 
-## M7 · Training loop (build ~45 min · your review ~1 h)
+## M7 · Training loop (build ~45 min · your review ~1 h) ✅ 2026-11-07 (class weighting is a config flag, off by default; push_up has 898 train windows vs ~1,350 for the others, so weighting is left for val tuning in M9. exercise_gru: best val macro-F1 0.899 vs majority 0.158)
 - `src/utils.py`: `set_seed`, `get_device` (mps → cuda → cpu), CSV logger.
 - `src/train.py`:
   - reads a YAML config and builds the dataset and model

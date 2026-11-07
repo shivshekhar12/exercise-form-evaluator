@@ -17,7 +17,7 @@ so keep code simple, readable, and close to how the lectures do things.
 6. When a milestone is done, mark it `✅` in `plan.md` with the date and one line on any deviation, then pause so the student can review before the next one.
 
 ## Status
-- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05), M6 done (2026-11-07). Next up: M7 (training loop) in `plan.md`.
+- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05), M6–M7 done (2026-11-07). Next up: M8 (baselines) in `plan.md`.
 - GitHub (private): https://github.com/shivshekhar12/exercise-form-evaluator. Commit + push after each milestone. The repo root is now `DL/` itself.
 - **Data (M2 gate findings, 2026-11-03):**
   - Mendeley set is in `data/raw/Dataset Exercise Quality-wise/<exercise>/<good|bad>/<front|side|diagonal>/subject_NNN_<exercise>_<good|bad>_<view>.mp4`. 1,042 MP4s, 2.9 GB.
@@ -84,9 +84,10 @@ DL/
 │   ├── check_data.py    # recomputes every data number quoted in the docs                       [done]
 │   ├── data.py          # subject-wise splits (data/splits.json) + KeypointDataset + augmentation  [done]
 │   ├── models.py        # MLP / GRU(LSTM) / transformer with own encoder layer (attention maps)     [done]
-│   ├── train.py         # training loop: config → model → checkpoints + metrics log
+│   ├── train.py         # training loop: config → model → best.pt + metrics.csv                    [done]
+│   ├── plot_curves.py   # train vs val curves → results/<run>/curves.png                         [done]
 │   ├── evaluate.py      # loads checkpoint, computes test metrics (run ONCE on test)
-│   └── utils.py         # seed, device, logging helpers
+│   └── utils.py         # seed, device, CSV logger                                               [done]
 ├── notebooks/           # analysis + visualizations for the presentation
 ├── demo/                # video/webcam demo script
 └── results/             # metrics CSV/JSON, plots (checkpoints gitignored)
@@ -112,7 +113,7 @@ Data flow: `data/raw/*.mp4` → `extract_keypoints.py` → `data/keypoints/*.npy
 | 13 | **Raw videos and keypoints stay out of git** | Size; and the dataset's CC BY 4.0 license requires attribution, which goes in README |
 
 ## Commands
-_(M0–M3 commands work. The train/evaluate lines are placeholders until M7/M11 exist.)_
+_(Everything up to `src.train` works. The evaluate line is a placeholder until M11.)_
 ```bash
 ~/.pyenv/versions/3.12.9/bin/python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 curl -L -o models_ext/pose_landmarker_full.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task
@@ -123,7 +124,8 @@ python -m src.check_data                                                     # e
 python -m src.data --index data/index.csv --out data/splits.json --seed 0   # M5: fixed subject-wise split (18/4/4)
 python -m src.viz --overlay subject_003_squat_good_side                      # skeleton PNG in results/overlays/
 python -m src.viz --video subject_003_squat_good_side                        # full MP4 with skeleton, same folder
-python -m src.train --config configs/baseline.yaml
+python -m src.train --config configs/exercise_gru.yaml                        # M7: one run → results/exercise_gru/
+python -m src.plot_curves results/exercise_gru                                # train vs val curves PNG
 python -m src.evaluate --run results/<run_name>
 ```
 

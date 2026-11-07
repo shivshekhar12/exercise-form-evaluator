@@ -21,3 +21,5 @@ models_ext/
 results/*_log.txt
 # skeleton overlays (large PNGs; regenerate with python -m src.viz --overlay <id>)
 results/overlays/
+# smoke-test run
+results/debug/
