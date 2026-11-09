@@ -366,7 +366,7 @@ Use this to keep the project inside what the course actually covers:
 
 ## 12. Project map: Exercise form evaluator → lectures
 
-Project: classify 7 exercises (push-up, squat, bicep curl, tricep extension, bent-over row, standing side bend ("abs"), shoulder press) from pose keypoints across unseen people and views, and test whether good vs bad form can be judged (reframed 2026-11-09: exercise recognition is the main result, form is a fair attempt plus failure analysis; details in `CLAUDE.md` and `plan.md`).
+Project: classify 7 exercises (push-up, squat, bicep curl, tricep extension, bent-over row, standing side bend ("abs"), shoulder press) from pose keypoints across unseen people and views, and check squat form with feedback on EC3D (scope set 2026-11-09: exercise recognition is the main result; Mendeley's good/bad labels are the failure-analysis contrast; details in `CLAUDE.md` and `plan.md`).
 
 | Project piece | Lecture / section | Be able to explain |
 |---|---|---|
@@ -387,6 +387,8 @@ Things **outside** the lectures. Label as extensions and don't over-claim:
 - Joint-angle rule baseline (hand-written geometry, not learned)
 - Per-view / cross-view evaluation design
 - Rep counter in the demo (a state machine on one joint angle, not learned)
+- Leave-one-person-out evaluation on EC3D (cross-validation by person; lecture 1 covers k-fold CV)
+- Feedback sentences from a predicted label + a measured angle (rule-based text, not learned)
 - Pre-registered decision rule for Task B (val macro-F1 ≥ 0.70 over 3 seeds), standard experimental practice rather than lecture material
 
 Exam angle: the same pieces are exam material (shapes, gradients, LSTM/attention calculations). Practice tracing

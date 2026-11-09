@@ -1,13 +1,14 @@
 # Exercise Form Evaluator (CS 462 Deep Learning, Fall 2026)
 
 **Question:** can a sequence model recognize exercises from pose keypoints across unseen people and camera views,
-and can it also judge whether the form is good or bad?
+and can it check squat form and say what to fix?
 
-From pose keypoints extracted from video, we classify which of 7 exercises someone is doing (Task A) and whether
-their form is good or bad (Task B). We compare an MLP, a GRU/LSTM, and a small transformer, split every experiment by
-person, and test generalization to unseen camera views. Early results (validation set) suggest the answer is
-**"yes for the exercise, mostly no for form"**. Task B is reported as a careful analysis of why form labels don't
-transfer across people, not as a working form checker.
+From pose keypoints, we (A) classify which of 7 exercises someone is doing, and (B) check squat form: name the
+mistake (feet too wide, knees inward, not low enough, leaning forward) and turn it into feedback. We compare an MLP,
+a GRU/LSTM and a small transformer, split every experiment by person, and test generalization to unseen camera
+views. Task A uses a 7-exercise phone-video dataset. Its good/bad form labels turned out not to transfer across people
+(they are undefined, and some are duplicated with contradictory labels), so Task B uses EC3D, a squat dataset with
+defined, instructed mistakes. The Mendeley form results are kept as the contrast.
 
 **Status:** data pipeline, models, training loop and first baselines done (milestones M0–M8 in `plan.md`). Final results not yet.
 
@@ -16,12 +17,15 @@ transfer across people, not as a working form checker.
   - All 7 exercises used: push-up, squat, bicep curl, tricep extension, back (bent-over row), abs, shoulder press.
   - 1,042 videos, 26 subjects, 3 phone views (front, side, diagonal), good/bad balanced. 15 fps, about 30 s per video, with many reps per video and one label per video.
   - **67 of them are byte-identical duplicates filed under different labels** (e.g. the same clip as both "good" and "bad", or under two subject IDs). We drop every copy (`python -m src.dedupe`) and use the remaining **975 videos**.
-- **Kaggle: "LSTM Exercise Classification: Push Up Videos"**, https://www.kaggle.com/datasets/mohamadashrafsalama/pushup. 100 short push-up clips (correct / wrong), no subject IDs. _License not yet confirmed; only planned for an optional cross-dataset test._
+- **EC3D** (Zhao, Kiciroglu, Vinzant, Cheng, Katircioglu, Salzmann, Fua, "3D Pose Based Feedback for Physical
+  Exercises", ACCV 2022), https://github.com/Jacoo-Zhao/3D-Pose-Based-Feedback-For-Physical-Exercises. We use the
+  squats only: 132 sequences, 4 people, labels correct / feet too wide / knees inward / not low enough / front bent.
+  No license is stated; used for evaluation only and not redistributed.
 
 Put the data in `data/raw/` (not committed):
 ```
 data/raw/Dataset Exercise Quality-wise/<exercise>/<good|bad>/<front|side|diagonal>/subject_NNN_<exercise>_<good|bad>_<view>.mp4
-data/raw/pushups/            # Kaggle set (optional)
+data/raw/ec3d/data_3D.pickle   # EC3D (from the repo above)
 ```
 
 ## How to run

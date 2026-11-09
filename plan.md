@@ -43,7 +43,25 @@ What changes:
   3 seeds is ≥ 0.70. Exercises that pass may show a learned form verdict in the demo; the rest may not.
 - **Demo:** exercise + confidence + rep counter + clearly labeled rule-based cues. No learned good/bad verdict unless
   the decision rule passes.
-- **Out of scope now:** rep-segmented windows, a new dataset, the Kaggle test (M14) unless everything else is done.
+- **Out of scope now:** rep-segmented windows, the Kaggle test (M14, dropped), a learned pose *corrector*.
+
+### Scope decision (2026-11-09, later the same day): exercise recognition + squat feedback
+After the dedupe (M5b) the Mendeley form labels still don't transfer, so the form half of the project moves to a
+dataset with **defined** faults, for squat only:
+- **Task A, exercise recognition** (Mendeley, 7 exercises): unchanged, still the headline.
+- **Task B, squat form checker** (new, M10b): **EC3D** (Zhao et al., "3D Pose Based Feedback for Physical Exercises",
+  ACCV 2022, github.com/Jacoo-Zhao/3D-Pose-Based-Feedback-For-Physical-Exercises). Squat has 5 labels: correct, feet
+  too wide, knees inward, not low enough, front bent; 132 sequences from 4 people who performed each mistake as
+  instructed. 3D skeletons triangulated from 4 cameras with OpenPose. Evaluated **leave-one-person-out** (4 folds),
+  compared with the paper's per-label accuracies. License not stated: used for evaluation only, cited, not
+  redistributed.
+- **Squat feedback** = the checker's fault label + a measured angle turned into a sentence (e.g. "Not low enough:
+  deepest knee angle 115°, aim for under 90°"). Not the paper's learned pose corrector (too big to build and explain
+  in the time left).
+- **Mendeley form** becomes the contrast: the pooled model, the baselines, and squat-only runs, all already
+  near chance. One slide: undefined labels → no transfer; defined faults (EC3D) → [result].
+- Story: *"We recognize 7 exercises across unseen people and views. For form, undefined good/bad labels fail; with
+  defined faults, our model checks squat form across people and says what to fix."*
 
 ---
 
@@ -206,14 +224,14 @@ Time-boxed (see Reframe). All in `src/baselines.py`, thresholds and weights fitt
 ## M9 · Main experiments (build ~30 min · compute ~1–2 h unattended · your review ~30 min)
 - `scripts/run_experiments.sh`:
   - Task A: models {mlp, gru, transformer} × seeds {0, 1, 2} = 9 runs.
-  - Task B, pooled: models {mlp, gru, transformer} × seeds {0, 1, 2} = 9 runs.
-  - **Task B, per exercise** (fair form attempt, part 2): a config field `exercise: <name>` restricts the dataset to one
-    exercise; GRU × 7 exercises × seeds {0, 1, 2} = 21 runs. Apply the decision rule from the Reframe.
+  - Mendeley form (contrast only, per the scope decision): pooled GRU × seeds {0, 1, 2} = 3 runs, and squat-only
+    GRU × seeds {0, 1, 2} = 3 runs (a config field `exercise: <name>` restricts the dataset to one exercise). Apply
+    the decision rule from the Reframe.
 - `src/summarize.py` writes `results/summary.csv` with the mean ± std of val accuracy and macro-F1.
 - Tune a little on **val only** (T, hidden size, dropout), Task A first.
 
-**Validate:** `bash scripts/run_experiments.sh && .venv/bin/python -m src.summarize` produces a summary table with 39 runs
-(grouped into 6 + 7 rows).
+**Validate:** `bash scripts/run_experiments.sh && .venv/bin/python -m src.summarize` produces a summary table with 15 runs
+(5 rows: 3 exercise models, pooled form, squat form).
 
 ## M10 · Ablations (build ~30 min · compute ~1 h unattended · your review ~30 min)
 Reported for Task A (Task B pooled shown alongside, but not the focus):
@@ -226,6 +244,25 @@ Reported for Task A (Task B pooled shown alongside, but not the focus):
 All are config flags (`views`, `train_views`, `eval_views`, `augment`, `features`) in the same `train.py`.
 
 **Validate:** the new rows appear in `results/summary.csv`.
+
+## M10b · EC3D squat form checker (added 2026-11-09 · build ~1 day · your review ~1 h)
+- Get the data: the repo's `data/EC3D/data_3D.pickle` → `data/raw/ec3d/` (gitignored). **Pickle files can run code
+  when loaded**, so first list the object types inside with `python -m pickletools` and only load it if they are
+  plain containers / numpy / pandas.
+- `src/ec3d.py`: load, keep squats only, map labels to 5 classes, normalize the same way as ours where possible
+  (hip-centered, divided by torso length), resample each sequence to T frames. Prints counts per person × label
+  (expect 132 sequences; the paper's Table 1).
+- Train with the same models (`input_dim` = number of EC3D joints × 3) and the same `run_epoch` loop:
+  **leave-one-person-out**, 4 folds. No hyperparameter tuning on EC3D: reuse the Mendeley Task A settings, so the
+  held-out person is a clean test.
+- Report: per-label accuracy and the mean over labels (the paper's metric, 90.9% for its own model), macro-F1, and a
+  5×5 confusion matrix summed over folds. Baselines: majority, and the angle-statistics logistic regression.
+- `feedback(label, angles)`: one sentence per fault, with the measured angle where one fits (depth → deepest knee
+  angle; front bent → torso lean; feet too wide → ankle distance / hip width; knees inward → knee distance / ankle
+  distance, front view only).
+
+**Validate:** `.venv/bin/python -m src.ec3d --report` prints the counts; `.venv/bin/python -m src.ec3d --loso
+--model gru` prints per-fold and per-label accuracy and writes `results/ec3d/`.
 
 ## M11 · Final test evaluation (~20 min, run ONCE)
 - `src/evaluate.py --run <best runs>` evaluates on the test split.
@@ -243,7 +280,9 @@ All are config flags (`views`, `train_views`, `eval_views`, `augment`, `features
   - the question it answers: does the model attend to the moving part of the rep (e.g. the bottom of a squat)? Say honestly if it doesn't. Attention is a hint, not a full explanation
 - the worst misclassified clips, with skeleton overlays (Task A: shoulder press called squat)
 - dropped-landmark % vs error rate per view
-- **"Why form doesn't transfer" section** (Task B): train-vs-val curves of the form models (memorizing people); rules that
+- **Squat form slide (EC3D):** confusion matrix over the 5 labels, per-label accuracy vs the paper, which faults are
+  confused (e.g. knees inward needs a front view)
+- **"Why Mendeley form doesn't transfer" section** (the contrast): train-vs-val curves of the form models (memorizing people); rules that
   can't fit even train; the predicted-"bad" rate per exercise (shortcuts by exercise, not form); per-exercise and
   per-view results against the decision rule; side-by-side skeleton clips of one subject's good vs bad set; what the
   dataset does not document
@@ -255,14 +294,16 @@ All are config flags (`views`, `train_views`, `eval_views`, `augment`, `features
 - MediaPipe → buffer of the last T frames → the same preprocessing → the Task A model
 - overlays the skeleton, the predicted exercise with a confidence score, and a **rep counter** (a state machine on the
   exercise's main joint angle: e.g. squat counts standing → knee below threshold → standing)
-- **form:** 1–2 rule-based cues per exercise for named faults (e.g. "squat depth: shallow"), labeled on screen as rules.
-  A learned good/bad verdict appears only for exercises that passed the M9 decision rule
+- **squat feedback:** primary demo = the EC3D checker on the held-out person's squats (rendered skeleton + fault +
+  feedback sentence). Live webcam = MediaPipe joints mapped to the EC3D joints and normalized the same way, shown as
+  **experimental**. If it misbehaves, fall back to the depth rule ("deepest knee angle X°"). No learned good/bad
+  verdict for the other 6 exercises
 - landmark quality check: if the body isn't visible, say "step back / full body in frame", never "bad form"
 - keeps a pre-recorded fallback video
 
 **Validate:** `.venv/bin/python demo/run_demo.py --video data/raw/<a test-split video>` shows the correct exercise label and a plausible rep count. A webcam run gives a live overlay at ≥15 fps.
 
-## M14 · Stretch: Kaggle cross-dataset test (optional, ~1 h; only if everything else is done, see Reframe)
+## M14 · ~~Stretch: Kaggle cross-dataset test~~ DROPPED 2026-11-09 (replaced by M10b, see the scope decision)
 - Download and inspect the Kaggle push-up set, and check its license.
 - If it has good/bad labels, evaluate the trained Task B model on it **without retraining**, as a domain-shift test.
 
@@ -290,16 +331,16 @@ Revised 2026-11-09 after the reframe:
 
 | Date | Work | Student's part |
 |---|---|---|
-| Nov 9 (Mon) | M8 ✅, reframe docs, M8b, start M9 runs | watch 2–3 good/bad pairs of one subject; review models.py |
-| Nov 10 (Tue) | M9 (unattended) + summary, M10 build + runs | review train.py + baselines.py; read the results table |
-| Nov 11 (Wed) | M11 (test once), M12 | interpret every figure in your own words |
-| Nov 12 (Thu) | M13 demo | ~1 h at the webcam with Claude; record the fallback video |
-| Nov 13 | buffer (anything that slipped) | |
+| Nov 9 (Mon) | M8 ✅, reframe, M8b ✅, M5b ✅, scope decision, start M9 | watch squat pairs (subjects 2, 24); review models.py |
+| Nov 10 (Tue) | M9 + summary, M10 build + runs | review train.py + baselines.py; read the results table |
+| Nov 11 (Wed) | M10b EC3D squat checker | review ec3d.py; check the squat confusion matrix |
+| Nov 12 (Thu) | M11 (test once), M12 | interpret every figure in your own words |
+| Nov 13 (Fri) | M13 demo | ~1 h at the webcam with Claude (squats!); record the fallback video |
 | Nov 14–18 | M15: README by Claude; **slides and rehearsal by you** | explain every file out loud at least once; practice Q&A |
 | Nov 19 | rest / final run-through | |
 | **Nov 20 (Fri)** | **Presentation** (or Nov 25 if assigned Week 13) | |
 
-Slack is now one buffer day plus the rehearsal week. Don't add scope.
+No buffer day left before the rehearsal week; anything that slips eats into Nov 14–18. Don't add scope.
 
 ## Risks
 - **Unknown dataset layout:** M2 is a gate. Adapt the inventory parsing and decide between windows and whole-video samples before writing M4/M5.
