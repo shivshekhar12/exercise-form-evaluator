@@ -15,6 +15,7 @@ transfer across people, not as a working form checker.
 - **Mendeley Data: "A Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels"**, v2, CC BY 4.0. https://data.mendeley.com/datasets/kgbb3yn47p/2
   - All 7 exercises used: push-up, squat, bicep curl, tricep extension, back (bent-over row), abs, shoulder press.
   - 1,042 videos, 26 subjects, 3 phone views (front, side, diagonal), good/bad balanced. 15 fps, about 30 s per video, with many reps per video and one label per video.
+  - **67 of them are byte-identical duplicates filed under different labels** (e.g. the same clip as both "good" and "bad", or under two subject IDs). We drop every copy (`python -m src.dedupe`) and use the remaining **975 videos**.
 - **Kaggle: "LSTM Exercise Classification: Push Up Videos"**, https://www.kaggle.com/datasets/mohamadashrafsalama/pushup. 100 short push-up clips (correct / wrong), no subject IDs. _License not yet confirmed; only planned for an optional cross-dataset test._
 
 Put the data in `data/raw/` (not committed):
@@ -41,8 +42,9 @@ python -m src.check_data                               # data checks: junk frame
 python -m src.viz --overlay subject_003_squat_good_side # skeleton check -> results/overlays/
 python -m src.viz --video subject_003_squat_good_side   # same, as a full MP4 (plays in QuickTime)
 
-# 4. fixed subject-wise train/val/test split -> data/splits.json
-python -m src.data --index data/index.csv --out data/splits.json --seed 0
+# 4. find duplicate videos -> data/duplicates.csv, then the fixed subject-wise split -> data/splits.json
+python -m src.dedupe
+python -m src.data --out data/splits.json --seed 0
 
 # 5. unit tests (preprocessing, splits, dataset, models)
 pytest -q
@@ -67,20 +69,20 @@ Dropped frames (no person found): front 1.0%, diagonal 1.6%, side 2.9%.
 ## Preprocessing (`src/preprocess.py`)
 Per video: drop garbage frames (low visibility or skeleton off-screen, 0.39% of frames) → fill missing frames
 by linear interpolation → fix the aspect ratio → center on the hips → divide by the 3D torso length → 99 features
-per frame (33 landmarks × x, y, z) → 4 s windows (60 frames) with 50% overlap. 13,324 windows in total.
+per frame (33 landmarks × x, y, z) → 4 s windows (60 frames) with 50% overlap. 13,324 windows in total (12,510 after removing duplicates).
 
 ## Train / val / test split (`src/data.py`)
 Split **by subject**, so no person appears in two splits. Windows from one person, and especially from one video,
 are near-duplicates, so a random split would leak. 26 subjects → 18 train / 4 val / 4 test. The 2 subjects who
-did not do every exercise always go to train, so val and test are 4 complete people each (168 videos, 84 good /
-84 bad, 56 per view). Training-only augmentation: mirror (with left/right swap), Gaussian jitter, time-stretch
+did not do every exercise always go to train, so val and test are 4 complete people each. After removing duplicates:
+val 141 videos (71 good / 70 bad), test 161 videos (81 good / 80 bad). Training-only augmentation: mirror (with left/right swap), Gaussian jitter, time-stretch
 (0.8–1.2×).
 Each window takes its video's label.
 
 ## Results
 _Final numbers come from the test split, evaluated once (M11). Until then, validation results only (per 4 s window):_
-- Task A (exercise, 7 classes): GRU 0.899 macro-F1 vs 0.158 for always guessing the majority class.
-- Task B (good/bad form, all exercises pooled): GRU 0.565 vs 0.502 majority; joint-angle rules 0.536.
+- Task A (exercise, 7 classes): GRU 0.922 macro-F1; angle-statistics logistic regression 0.826; always guessing the majority class 0.036 (accuracy 0.146).
+- Task B (good/bad form): GRU (all exercises pooled) 0.579; joint-angle rules 0.541–0.544; logistic regression, one model per exercise, 0.614 (best exercise: squat, 0.660); majority 0.336 (accuracy 0.506).
 
 Reproduce: `python -m src.train --config configs/exercise_gru.yaml`, `python -m src.train --config configs/form_gru.yaml`, `python -m src.baselines --split val`.
 
@@ -94,6 +96,7 @@ _To be completed. Seen so far:_
 - Labels are per video, so setup/rest frames at the start and end of a video carry the video's good/bad label.
 - Only 26 subjects, so results have high variance.
 - Some form faults may be too subtle for keypoints to capture.
+- **The dataset contains duplicates with conflicting labels** (67 videos; removed). We only catch exact copies; trimmed or re-edited copies could remain.
 - **The dataset does not define "bad form".** Its page says only that videos were "manually reviewed and categorized
   according to … execution quality (good or bad)": no list of faults, no labeler details, no agreement check.
 - Validation and test are 4 people each, so per-exercise numbers rest on about 24 videos and are noisy (about ±0.10).
@@ -111,7 +114,7 @@ _To be completed. Seen so far:_
 Claude Code (Anthropic) was used throughout. The author reviewed all of it and can explain each part.
 - Planning: project plan (`plan.md`), course notes (`COURSE_NOTES.md`), project instructions (`CLAUDE.md`).
 - Environment setup: `requirements.txt` and the venv.
-- Code written with Claude Code: `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines).
+- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines).
 - Research: reading the dataset page, two papers and two online resources, and summarizing them for the related-work section and the reframe in `plan.md`.
 - Data checks: inspecting the dataset layout and the skeleton overlays, and choosing the junk-frame thresholds and the 3D torso scale from measurements on the data.
 

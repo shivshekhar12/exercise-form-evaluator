@@ -19,11 +19,16 @@ Paths are relative to `/Users/shivshekhar/Desktop/DL`.
 **New question:** *Can a sequence model recognize exercises from keypoints across unseen people and camera views, and
 can it also judge form?* Expected answer: "yes, and mostly no, here's why."
 
-Why we changed it. The evidence after M7–M8 (val split, per 4 s window):
-- Task A works: `exercise_gru` reaches 0.899 val macro-F1 on 4 unseen people (majority baseline 0.158).
-- Task B is near chance with every method tried. `form_gru`: 0.565 val macro-F1 (majority 0.502); val loss is lowest at
-  epoch 3 and then rises while train acc climbs to 0.79 (it memorizes people). Joint-angle rules: 0.536 on val and only
-  0.52–0.60 even on **train**, where their thresholds were fitted.
+Why we changed it. The evidence (val split, per 4 s window; numbers re-run after removing duplicates in M5b):
+- Task A works: `exercise_gru` reaches 0.922 val macro-F1 on 4 unseen people (majority baseline 0.164 acc); angle-statistics
+  logistic regression 0.826.
+- Task B is near chance with every method tried. `form_gru`: 0.579 val macro-F1 (majority 0.506 acc); val loss is lowest at
+  epoch 3 and then rises while train acc climbs to 0.79 (it memorizes people). Joint-angle rules: 0.544 (3D) / 0.541
+  (2D, one view) on val, and only 0.52–0.66 even on **train**, where their thresholds were fitted. Angle-statistics
+  logistic regression, one model per exercise: 0.614 (best: squat 0.660).
+- The dataset itself is noisy (M5b): 67 duplicate videos, 21 groups filed as both good and bad. Even for squat depth,
+  the fault the student saw by eye, the side-view "bad" video is shallower than the same person's "good" one in only
+  9 of 17 train/val people.
 - The dataset page never defines "bad form" ("manually reviewed and categorized … execution quality (good or bad)"; no
   fault list, no labeler details, no paper). Published keypoint-exercise papers we read (Bang & Park 2024, Sensors;
   Riccio 2024, arXiv 2411.11548) classify the exercise only, not form, and neither describes a subject-wise split.
@@ -126,6 +131,24 @@ Feature vector per frame: 33 × 3 = 99 dims (drop visibility at first).
   - labels are in range
 
 **Validate:** `.venv/bin/pytest tests/test_data.py -q`
+
+## M5b · Deduplicate the dataset (added 2026-11-09, found after M8b · build ~1 h · rerun ~15 min) ✅ 2026-11-09 (67 videos dropped, 975 kept; no re-encoded copies found by the keypoint check; same 18/4/4 people after re-splitting. Val after dedupe: exercise_gru 0.922, form_gru 0.579, form logistic regression 0.614 (best exercise squat 0.660). M7–M8b ✅ lines below keep their pre-dedupe numbers)
+Found while checking a good/bad squat pair: the dataset has **1,042 videos but only 1,008 unique files**. 33 groups of
+byte-identical videos (67 videos) carry different metadata: the same clip labeled good *and* bad (e.g.
+`subject_003_squat_{good,bad}_diagonal`), as two exercises (`subject_007_squat_good_diagonal` = `subject_007_back_bad_diagonal`),
+or under two subject IDs (5 & 6, 19 & 20, ...). Subjects 5 and 19 are in **test** and 6 and 20 in train, so the M5
+split leaks. Test has not been used yet, so nothing is contaminated.
+- `src/dedupe.py`: MD5 of every video file, plus a keypoint comparison (catches re-encoded copies the hash misses).
+  Writes `data/hashes.csv` and `data/duplicates.csv`. **Rule: every video that has a duplicate is dropped, all
+  copies.** Every duplicate pair disagrees on some label (form, exercise, subject or view), and we can't know which
+  description is right.
+- `src/data.py`: `load_index()` = `data/index.csv` minus `data/duplicates.csv`. Used by `train.py`, `baselines.py`,
+  `make_splits` and the tests. (`check_data`, `extract_keypoints` and `viz` keep describing the raw data.)
+- Re-run `make_splits` (same seed) and check that no subject or file hash crosses splits.
+- `tests/test_data.py`: no dropped video is loaded; no file hash appears twice among the kept videos.
+- Re-run `exercise_gru`, `form_gru` and `baselines --split val`, and update every quoted number.
+
+**Validate:** `.venv/bin/python -m src.dedupe && .venv/bin/python -m src.data --out data/splits.json --seed 0 && .venv/bin/pytest -q`
 
 ## M6 · Models + sanity tests (build ~45 min · your review ~1.5 h, the most Q&A-heavy file) ✅ 2026-11-07 (transformer returns attention only with return_attention=True so all models share forward(x) -> logits; added an LSTM option test and a "PE makes order matter" test)
 `src/models.py`, with shape comments on every line:

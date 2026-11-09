@@ -1,28 +1,28 @@
 task,method,exercise,view,acc,macro_f1
-exercise,majority,all,all,0.15841584158415842,0.03907203907203908
-form,majority,all,all,0.5022502250225023,0.3343319352905932
-form,"3D rules, all views (M8) (3d_hip_low)",abs,all,0.5975232198142415,0.5909321175278622
-form,"3D rules, all views (M8) (3d_elbow_range)",back,all,0.4658385093167702,0.4611612702366127
-form,"3D rules, all views (M8) (3d_shoulder_range)",bicep_curl,all,0.5710227272727273,0.5113583084348425
-form,"3D rules, all views (M8) (3d_hip_low)",push_up,all,0.5121951219512195,0.47678128323289615
-form,"3D rules, all views (M8) (3d_elbow_range)",shoulder,all,0.5462686567164179,0.5355031744873385
-form,"3D rules, all views (M8) (3d_knee_low)",squat,all,0.5589123867069486,0.5555003679175865
-form,"3D rules, all views (M8) (3d_shoulder_range)",tricep,all,0.48562300319488816,0.47872725580048203
-form,"3D rules, all views (M8)",all,all,0.5355535553555355,0.5298846926901513
-form,"2D rules, one view (M8b) (2d_tilt_high)",abs,front,0.5754716981132075,0.4821409184670503
-form,"2D rules, one view (M8b) (2d_hip_median)",back,side,0.4485981308411215,0.44685884517655305
-form,"2D rules, one view (M8b) (2d_elbow_range)",bicep_curl,side,0.5315315315315315,0.46555555555555556
-form,"2D rules, one view (M8b) (2d_elbow_range)",push_up,side,0.5432098765432098,0.375234521575985
-form,"2D rules, one view (M8b) (2d_elbow_high)",shoulder,front,0.7321428571428571,0.7213930348258706
-form,"2D rules, one view (M8b) (2d_knee_low)",squat,side,0.41739130434782606,0.354095062452846
-form,"2D rules, one view (M8b) (2d_elbow_range)",tricep,side,0.3893805309734513,0.37348332663720374
-form,"2D rules, one view (M8b)",all,mixed,0.5181208053691275,0.4948198517259291
-exercise,angle stats + logistic regression,all,all,0.8163816381638164,0.8190370736987768
-form,angle stats + logistic regression,abs,all,0.6006191950464397,0.5987577639751553
-form,angle stats + logistic regression,back,all,0.5341614906832298,0.5337117701575533
-form,angle stats + logistic regression,bicep_curl,all,0.6306818181818182,0.6297135458812106
-form,angle stats + logistic regression,push_up,all,0.6219512195121951,0.6111498257839721
-form,angle stats + logistic regression,shoulder,all,0.5761194029850746,0.5683303085299456
-form,angle stats + logistic regression,squat,all,0.6012084592145015,0.600387795419624
-form,angle stats + logistic regression,tricep,all,0.5910543130990416,0.5864574731626755
-form,angle stats + logistic regression,all,all,0.5931593159315932,0.5931540421532766
+exercise,majority,all,all,0.14578947368421052,0.036354091475818626
+form,majority,all,all,0.5057894736842106,0.33589653967144356
+form,"3D rules, all views (M8) (3d_hip_low)",abs,all,0.6173285198555957,0.6141858509408178
+form,"3D rules, all views (M8) (3d_elbow_range)",back,all,0.436,0.41711451012815215
+form,"3D rules, all views (M8) (3d_shoulder_range)",bicep_curl,all,0.6335616438356164,0.6210781638469468
+form,"3D rules, all views (M8) (3d_hip_low)",push_up,all,0.5129310344827587,0.46259967611668
+form,"3D rules, all views (M8) (3d_elbow_range)",shoulder,all,0.5376344086021505,0.5209949824986359
+form,"3D rules, all views (M8) (3d_knee_low)",squat,all,0.6023166023166023,0.5982682026955801
+form,"3D rules, all views (M8) (3d_shoulder_range)",tricep,all,0.4855305466237942,0.4781441396090276
+form,"3D rules, all views (M8)",all,all,0.5478947368421052,0.5436614063258858
+form,"2D rules, one view (M8b) (2d_tilt_high)",abs,front,0.5952380952380952,0.5159322033898305
+form,"2D rules, one view (M8b) (2d_hip_median)",back,side,0.5052631578947369,0.5032817888530426
+form,"2D rules, one view (M8b) (2d_elbow_range)",bicep_curl,side,0.5411764705882353,0.49381584974805315
+form,"2D rules, one view (M8b) (2d_hip_low)",push_up,side,0.7530864197530864,0.75
+form,"2D rules, one view (M8b) (2d_elbow_high)",shoulder,front,0.6938775510204082,0.6918238993710691
+form,"2D rules, one view (M8b) (2d_knee_low)",squat,side,0.39080459770114945,0.30859199280251914
+form,"2D rules, one view (M8b) (2d_elbow_range)",tricep,side,0.49557522123893805,0.39538158265277384
+form,"2D rules, one view (M8b)",all,mixed,0.5645412130637636,0.5405267456104532
+exercise,angle stats + logistic regression,all,all,0.8210526315789474,0.8260702827842005
+form,angle stats + logistic regression,abs,all,0.6389891696750902,0.638946819603754
+form,angle stats + logistic regression,back,all,0.556,0.5490664456686004
+form,angle stats + logistic regression,bicep_curl,all,0.636986301369863,0.6331136503721967
+form,angle stats + logistic regression,push_up,all,0.6206896551724138,0.6006259780907668
+form,angle stats + logistic regression,shoulder,all,0.6057347670250897,0.6054864253393666
+form,angle stats + logistic regression,squat,all,0.6602316602316602,0.6598208955223881
+form,angle stats + logistic regression,tricep,all,0.5852090032154341,0.5818193189280465
+form,angle stats + logistic regression,all,all,0.6147368421052631,0.6142427308552562

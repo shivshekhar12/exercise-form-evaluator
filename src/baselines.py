@@ -30,7 +30,7 @@ from sklearn.metrics import f1_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from src.data import EXERCISES, KeypointDataset, load_splits
+from src.data import EXERCISES, KeypointDataset, load_index, load_splits
 
 # MediaPipe landmark indices: (left, right)
 SHOULDER, ELBOW, WRIST = (11, 12), (13, 14), (15, 16)
@@ -192,7 +192,7 @@ def main():
     parser.add_argument("--split", default="val", choices=["val", "test"])
     args = parser.parse_args()
 
-    index = pd.read_csv("data/index.csv")
+    index = load_index()  # without duplicate videos
     splits = load_splits("data/splits.json")
     train = load_windows(index, splits["train"])
     evals = load_windows(index, splits[args.split])

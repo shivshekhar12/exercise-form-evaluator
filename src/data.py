@@ -1,7 +1,7 @@
 """Subject-wise train/val/test splits and the PyTorch Dataset of keypoint windows.
 
 Usage (write the fixed split once; every experiment then reads data/splits.json):
-    python -m src.data --index data/index.csv --out data/splits.json --seed 0
+    python -m src.data --out data/splits.json --seed 0      (after python -m src.dedupe)
 
 Why split by SUBJECT: one person's reps look almost the same, and windows from one video overlap.
 If the same person were in train and test, the model could recognize the person instead of the exercise,
@@ -53,6 +53,14 @@ def make_splits(index, seed=0, n_val=4, n_test=4):
         missing = all_classes - set(zip(part["exercise"], part["label"]))
         assert not missing, f"{name} split is missing {missing}; try another seed"
     return splits
+
+
+def load_index(path="data/index.csv", duplicates="data/duplicates.csv"):
+    """The video index WITHOUT the duplicate videos found by src/dedupe.py (all copies are dropped).
+    Every experiment uses this, never data/index.csv directly."""
+    index = pd.read_csv(path)
+    dropped = set(pd.read_csv(duplicates)["video_id"])
+    return index[~index["video_id"].isin(dropped)].reset_index(drop=True)
 
 
 def load_splits(path="data/splits.json"):
@@ -131,12 +139,11 @@ class KeypointDataset(Dataset):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--index", default="data/index.csv")
     parser.add_argument("--out", default="data/splits.json")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
 
-    index = pd.read_csv(args.index)
+    index = load_index()  # without duplicate videos (src/dedupe.py)
     splits = make_splits(index, seed=args.seed)
     with open(args.out, "w") as f:
         json.dump(splits, f, indent=2)

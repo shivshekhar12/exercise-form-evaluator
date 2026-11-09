@@ -17,8 +17,9 @@ so keep code simple, readable, and close to how the lectures do things.
 6. When a milestone is done, mark it `✅` in `plan.md` with the date and one line on any deviation, then pause so the student can review before the next one.
 
 ## Status
-- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05), M6–M7 done (2026-11-07), M8 done (2026-11-09). **Reframed 2026-11-09** (see "Reframe" in `plan.md`). M8b done (2026-11-09). Next up: M9 (main experiments incl. per-exercise form runs) in `plan.md`.
-- **Form findings (M7–M8, 2026-11-09, val, per window):** Task A `exercise_gru` 0.899 macro-F1 (majority 0.158); 6/7 exercises ≥0.91 recall, shoulder press 0.62 (28% called squat) (from a debug script, not yet from a committed command, so don't quote until M11/M12 regenerates it). Task B `form_gru` 0.565 (majority 0.502), memorizes people (val loss rises after epoch 3); joint-angle rules 0.536 on val and only 0.52–0.60 on train. M8b: view-aware 2D rules 0.495, angle-stats logistic regression 0.593 (best exercise 0.63); exercise-task logistic regression 0.819. The dataset never defines "bad". The "abs" exercise is a standing dumbbell **side bend**. Decision rule: form "works" for an exercise only at mean val macro-F1 ≥ 0.70 over 3 seeds.
+- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05), M6–M7 done (2026-11-07), M8 done (2026-11-09). **Reframed 2026-11-09** (see "Reframe" in `plan.md`). M8b done, M5b (dedupe) done (2026-11-09). Next up: M9 (main experiments incl. per-exercise form runs) in `plan.md`.
+- **Dedupe (M5b, 2026-11-09):** 1,042 videos but only 1,008 unique files. All 67 videos in duplicate groups are dropped (`src/dedupe.py` → `data/duplicates.csv`; `load_index()` in `src/data.py` applies it). 21 groups were filed as both good and bad, 6 as two exercises, 10 under two subject IDs (subjects 5/19 in test shared files with 6/20 in train). 975 videos kept; split still 18/4/4 people; 12,510 windows.
+- **Form findings (val, per window, after dedupe):** Task A `exercise_gru` 0.922 macro-F1 (majority acc 0.164), logistic regression 0.826. Before dedupe: 0.899; 6/7 exercises ≥0.91 recall, shoulder press 0.62 (28% called squat) (from a debug script, not yet from a committed command, so don't quote until M11/M12 regenerates it). Task B `form_gru` 0.579 (majority acc 0.506), memorizes people (val loss lowest at epoch 3); rules 0.544 (3D) / 0.541 (2D one view), and only 0.52–0.66 on train; logistic regression per exercise 0.614 (best squat 0.660). Squat depth (the fault the student saw in subject 3) differs in the expected direction in only 9/17 side-view train/val pairs (debug script; regenerate in M12 before quoting). The dataset never defines "bad". The "abs" exercise is a standing dumbbell **side bend**. Decision rule: form "works" for an exercise only at mean val macro-F1 ≥ 0.70 over 3 seeds.
 - GitHub (private): https://github.com/shivshekhar12/exercise-form-evaluator. Commit + push after each milestone. The repo root is now `DL/` itself.
 - **Data (M2 gate findings, 2026-11-03):**
   - Mendeley set is in `data/raw/Dataset Exercise Quality-wise/<exercise>/<good|bad>/<front|side|diagonal>/subject_NNN_<exercise>_<good|bad>_<view>.mp4`. 1,042 MP4s, 2.9 GB.
@@ -84,7 +85,8 @@ DL/
 │   ├── viz.py           # skeleton overlay PNGs for eyeball checks                                [done]
 │   ├── preprocess.py    # junk filter, gap fill, normalize, mirror, windows (pure numpy)          [done]
 │   ├── check_data.py    # recomputes every data number quoted in the docs                       [done]
-│   ├── data.py          # subject-wise splits (data/splits.json) + KeypointDataset + augmentation  [done]
+│   ├── dedupe.py        # finds duplicate videos -> data/duplicates.csv (all copies dropped)       [done]
+│   ├── data.py          # load_index (no duplicates), subject-wise splits, KeypointDataset, augmentation [done]
 │   ├── models.py        # MLP / GRU(LSTM) / transformer with own encoder layer (attention maps)     [done]
 │   ├── train.py         # training loop: config → model → best.pt + metrics.csv                    [done]
 │   ├── plot_curves.py   # train vs val curves → results/<run>/curves.png                         [done]
@@ -124,7 +126,8 @@ python -m src.inventory --root data/raw --out data/index.csv               # M2:
 python -m src.extract_keypoints --index data/index.csv --out data/keypoints  # M3: ~2 h awake, resumable
 python -m src.extract_keypoints --report                                     # dropped-frame % per view
 python -m src.check_data                                                     # every other data number quoted in the docs
-python -m src.data --index data/index.csv --out data/splits.json --seed 0   # M5: fixed subject-wise split (18/4/4)
+python -m src.dedupe                                                        # M5b: duplicate videos -> data/duplicates.csv
+python -m src.data --out data/splits.json --seed 0                          # M5: fixed subject-wise split (18/4/4), duplicates excluded
 python -m src.viz --overlay subject_003_squat_good_side                      # skeleton PNG in results/overlays/
 python -m src.viz --video subject_003_squat_good_side                        # full MP4 with skeleton, same folder
 python -m src.train --config configs/exercise_gru.yaml                        # M7: one run → results/exercise_gru/

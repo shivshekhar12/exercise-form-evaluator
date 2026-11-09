@@ -7,7 +7,7 @@ import pytest
 import torch
 from torch.utils.data import DataLoader
 
-from src.data import EXERCISES, FORM_LABELS, KeypointDataset, make_splits
+from src.data import EXERCISES, FORM_LABELS, KeypointDataset, load_index, load_splits, make_splits
 
 pytestmark = pytest.mark.skipif(not Path("data/index.csv").exists() or not Path("data/keypoints").exists(),
                                 reason="needs data/index.csv and data/keypoints (run M2 and M3 first)")
@@ -15,7 +15,7 @@ pytestmark = pytest.mark.skipif(not Path("data/index.csv").exists() or not Path(
 
 @pytest.fixture(scope="module")
 def index():
-    return pd.read_csv("data/index.csv")
+    return load_index()  # without the duplicate videos
 
 
 @pytest.fixture(scope="module")
@@ -68,3 +68,20 @@ def test_augmented_window_has_same_shape(index, splits):
 def test_view_filter(index, splits):
     ds = KeypointDataset(index, splits["val"], task="exercise", views=["side"])
     assert {info["view"] for info in ds.video_info} == {"side"}
+
+
+def test_duplicates_are_dropped(index):
+    dropped = set(pd.read_csv("data/duplicates.csv")["video_id"])
+    assert dropped and not (dropped & set(index["video_id"]))
+
+
+def test_no_file_twice_and_no_file_across_splits(index):
+    """Each kept video file is unique (by MD5), so the same clip can't sit in train and test."""
+    hashes = pd.read_csv("data/hashes.csv").set_index("video_id")["md5"]
+    kept = hashes[index["video_id"]]
+    assert kept.is_unique
+
+
+def test_saved_split_matches_deduplicated_index(index):
+    """data/splits.json must be regenerated after dedupe (same seed -> same result)."""
+    assert load_splits("data/splits.json") == make_splits(index, seed=0)

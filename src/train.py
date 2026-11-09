@@ -23,7 +23,7 @@ from sklearn.metrics import f1_score
 from torch import nn
 from torch.utils.data import DataLoader
 
-from src.data import KeypointDataset, load_splits
+from src.data import KeypointDataset, load_index, load_splits
 from src.models import MLP, GRUClassifier, TransformerClassifier, count_parameters
 from src.utils import CSVLogger, get_device, set_seed
 
@@ -93,7 +93,7 @@ def main():
     shutil.copy(args.config, out / "config.yaml")
 
     # data: training windows get augmentation, validation windows never do
-    index = pd.read_csv("data/index.csv")
+    index = load_index()  # without duplicate videos
     splits = load_splits("data/splits.json")
     train_set = KeypointDataset(index, splits["train"], cfg["task"], augment=cfg["augment"], seed=cfg["seed"])
     val_set = KeypointDataset(index, splits["val"], cfg["task"], augment=False)
