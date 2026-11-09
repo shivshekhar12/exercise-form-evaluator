@@ -1,0 +1,6 @@
+,pred_correct,pred_feet_too_wide,pred_knees_inward,pred_not_low_enough,pred_front_bent
+true_correct,48,6,50,3,16
+true_feet_too_wide,1,68,0,0,0
+true_knees_inward,23,0,22,11,13
+true_not_low_enough,1,0,6,48,8
+true_front_bent,6,0,7,1,58

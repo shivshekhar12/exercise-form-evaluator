@@ -1,0 +1,133 @@
+person,rep,true,predicted,feedback
+Hugues,1,correct,knees_inward,"The model flags knees caving in, but your knees stayed 118% of your ankle distance apart, so this may be a false alarm. Keep pushing them out over your toes."
+Hugues,10,correct,correct,"Good squat: knees bent to 46 degrees, feet 1.3x hip width."
+Hugues,2,correct,correct,"Good squat: knees bent to 59 degrees, feet 1.3x hip width."
+Hugues,3,correct,correct,"Good squat: knees bent to 56 degrees, feet 1.3x hip width."
+Hugues,4,correct,correct,"Good squat: knees bent to 55 degrees, feet 1.3x hip width."
+Hugues,5,correct,correct,"Good squat: knees bent to 50 degrees, feet 1.3x hip width."
+Hugues,6,correct,knees_inward,"The model flags knees caving in, but your knees stayed 121% of your ankle distance apart, so this may be a false alarm. Keep pushing them out over your toes."
+Hugues,7,correct,correct,"Good squat: knees bent to 47 degrees, feet 1.3x hip width."
+Hugues,8,correct,correct,"Good squat: knees bent to 47 degrees, feet 1.3x hip width."
+Hugues,9,correct,correct,"Good squat: knees bent to 47 degrees, feet 1.3x hip width."
+Hugues,1,feet_too_wide,feet_too_wide,Your feet are too wide (2.4x hip width). Bring them in to about shoulder width.
+Hugues,2,feet_too_wide,feet_too_wide,Your feet are too wide (2.4x hip width). Bring them in to about shoulder width.
+Hugues,3,feet_too_wide,feet_too_wide,Your feet are too wide (2.4x hip width). Bring them in to about shoulder width.
+Hugues,4,feet_too_wide,feet_too_wide,Your feet are too wide (2.3x hip width). Bring them in to about shoulder width.
+Hugues,5,feet_too_wide,feet_too_wide,Your feet are too wide (2.4x hip width). Bring them in to about shoulder width.
+Hugues,1,knees_inward,not_low_enough,Go lower: your knees only bent to 71 degrees. Aim for thighs at least parallel to the floor.
+Hugues,2,knees_inward,not_low_enough,Go lower: your knees only bent to 56 degrees. Aim for thighs at least parallel to the floor.
+Hugues,3,knees_inward,correct,"Good squat: knees bent to 57 degrees, feet 1.8x hip width."
+Hugues,4,knees_inward,correct,"Good squat: knees bent to 54 degrees, feet 1.8x hip width."
+Hugues,5,knees_inward,correct,"Good squat: knees bent to 52 degrees, feet 1.8x hip width."
+Hugues,6,knees_inward,correct,"Good squat: knees bent to 52 degrees, feet 1.8x hip width."
+Hugues,1,not_low_enough,not_low_enough,Go lower: your knees only bent to 75 degrees. Aim for thighs at least parallel to the floor.
+Hugues,2,not_low_enough,not_low_enough,Go lower: your knees only bent to 70 degrees. Aim for thighs at least parallel to the floor.
+Hugues,3,not_low_enough,not_low_enough,Go lower: your knees only bent to 72 degrees. Aim for thighs at least parallel to the floor.
+Hugues,4,not_low_enough,not_low_enough,Go lower: your knees only bent to 74 degrees. Aim for thighs at least parallel to the floor.
+Hugues,5,not_low_enough,not_low_enough,Go lower: your knees only bent to 79 degrees. Aim for thighs at least parallel to the floor.
+Hugues,1,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 33 degrees at the bottom). Keep your chest up and your back straight.
+Hugues,2,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 35 degrees at the bottom). Keep your chest up and your back straight.
+Hugues,3,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 33 degrees at the bottom). Keep your chest up and your back straight.
+Hugues,4,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 28 degrees at the bottom). Keep your chest up and your back straight.
+Hugues,5,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 26 degrees at the bottom). Keep your chest up and your back straight.
+Isinsu,1,correct,correct,"Good squat: knees bent to 57 degrees, feet 1.9x hip width."
+Isinsu,10,correct,correct,"Good squat: knees bent to 57 degrees, feet 1.7x hip width."
+Isinsu,2,correct,correct,"Good squat: knees bent to 55 degrees, feet 1.8x hip width."
+Isinsu,3,correct,correct,"Good squat: knees bent to 56 degrees, feet 1.8x hip width."
+Isinsu,4,correct,correct,"Good squat: knees bent to 55 degrees, feet 1.8x hip width."
+Isinsu,5,correct,correct,"Good squat: knees bent to 57 degrees, feet 1.8x hip width."
+Isinsu,6,correct,correct,"Good squat: knees bent to 50 degrees, feet 1.8x hip width."
+Isinsu,7,correct,correct,"Good squat: knees bent to 60 degrees, feet 1.8x hip width."
+Isinsu,8,correct,correct,"Good squat: knees bent to 69 degrees, feet 1.8x hip width."
+Isinsu,9,correct,correct,"Good squat: knees bent to 56 degrees, feet 1.7x hip width."
+Isinsu,1,feet_too_wide,feet_too_wide,Your feet are too wide (2.8x hip width). Bring them in to about shoulder width.
+Isinsu,2,feet_too_wide,feet_too_wide,Your feet are too wide (2.8x hip width). Bring them in to about shoulder width.
+Isinsu,3,feet_too_wide,feet_too_wide,Your feet are too wide (2.8x hip width). Bring them in to about shoulder width.
+Isinsu,4,feet_too_wide,feet_too_wide,Your feet are too wide (2.8x hip width). Bring them in to about shoulder width.
+Isinsu,5,feet_too_wide,feet_too_wide,Your feet are too wide (2.8x hip width). Bring them in to about shoulder width.
+Isinsu,6,feet_too_wide,feet_too_wide,Your feet are too wide (2.8x hip width). Bring them in to about shoulder width.
+Isinsu,7,feet_too_wide,feet_too_wide,Your feet are too wide (2.8x hip width). Bring them in to about shoulder width.
+Isinsu,8,feet_too_wide,feet_too_wide,Your feet are too wide (2.8x hip width). Bring them in to about shoulder width.
+Isinsu,1,knees_inward,correct,"Good squat: knees bent to 62 degrees, feet 1.8x hip width."
+Isinsu,2,knees_inward,knees_inward,Your knees cave in at the bottom (only 72% of the distance between your ankles). Push them out over your toes.
+Isinsu,3,knees_inward,knees_inward,Your knees cave in at the bottom (only 68% of the distance between your ankles). Push them out over your toes.
+Isinsu,4,knees_inward,knees_inward,Your knees cave in at the bottom (only 59% of the distance between your ankles). Push them out over your toes.
+Isinsu,5,knees_inward,knees_inward,Your knees cave in at the bottom (only 62% of the distance between your ankles). Push them out over your toes.
+Isinsu,6,knees_inward,knees_inward,Your knees cave in at the bottom (only 59% of the distance between your ankles). Push them out over your toes.
+Isinsu,7,knees_inward,knees_inward,Your knees cave in at the bottom (only 59% of the distance between your ankles). Push them out over your toes.
+Isinsu,1,not_low_enough,not_low_enough,Go lower: your knees only bent to 101 degrees. Aim for thighs at least parallel to the floor.
+Isinsu,2,not_low_enough,knees_inward,"The model flags knees caving in, but your knees stayed 100% of your ankle distance apart, so this may be a false alarm. Keep pushing them out over your toes."
+Isinsu,3,not_low_enough,not_low_enough,Go lower: your knees only bent to 99 degrees. Aim for thighs at least parallel to the floor.
+Isinsu,4,not_low_enough,not_low_enough,Go lower: your knees only bent to 99 degrees. Aim for thighs at least parallel to the floor.
+Isinsu,5,not_low_enough,not_low_enough,Go lower: your knees only bent to 97 degrees. Aim for thighs at least parallel to the floor.
+Isinsu,6,not_low_enough,not_low_enough,Go lower: your knees only bent to 96 degrees. Aim for thighs at least parallel to the floor.
+Isinsu,7,not_low_enough,not_low_enough,Go lower: your knees only bent to 99 degrees. Aim for thighs at least parallel to the floor.
+Isinsu,1,front_bent,correct,"Good squat: knees bent to 67 degrees, feet 1.7x hip width."
+Isinsu,2,front_bent,correct,"Good squat: knees bent to 66 degrees, feet 1.7x hip width."
+Isinsu,3,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 26 degrees at the bottom). Keep your chest up and your back straight.
+Isinsu,4,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 30 degrees at the bottom). Keep your chest up and your back straight.
+Isinsu,5,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 26 degrees at the bottom). Keep your chest up and your back straight.
+Isinsu,6,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 32 degrees at the bottom). Keep your chest up and your back straight.
+Sena,1,correct,knees_inward,"The model flags knees caving in, but your knees stayed 107% of your ankle distance apart, so this may be a false alarm. Keep pushing them out over your toes."
+Sena,10,correct,not_low_enough,Go lower: your knees only bent to 77 degrees. Aim for thighs at least parallel to the floor.
+Sena,11,correct,not_low_enough,Go lower: your knees only bent to 77 degrees. Aim for thighs at least parallel to the floor.
+Sena,2,correct,front_bent,Your upper body bent forward (hip and knee angles differ by 15 degrees at the bottom). Keep your chest up and your back straight.
+Sena,3,correct,correct,"Good squat: knees bent to 77 degrees, feet 2.0x hip width."
+Sena,4,correct,front_bent,Your upper body bent forward (hip and knee angles differ by 22 degrees at the bottom). Keep your chest up and your back straight.
+Sena,5,correct,not_low_enough,Go lower: your knees only bent to 73 degrees. Aim for thighs at least parallel to the floor.
+Sena,6,correct,not_low_enough,Go lower: your knees only bent to 72 degrees. Aim for thighs at least parallel to the floor.
+Sena,7,correct,not_low_enough,Go lower: your knees only bent to 68 degrees. Aim for thighs at least parallel to the floor.
+Sena,8,correct,front_bent,Your upper body bent forward (hip and knee angles differ by 30 degrees at the bottom). Keep your chest up and your back straight.
+Sena,9,correct,not_low_enough,Go lower: your knees only bent to 77 degrees. Aim for thighs at least parallel to the floor.
+Sena,1,feet_too_wide,feet_too_wide,Your feet are too wide (2.9x hip width). Bring them in to about shoulder width.
+Sena,2,feet_too_wide,feet_too_wide,Your feet are too wide (2.9x hip width). Bring them in to about shoulder width.
+Sena,3,feet_too_wide,feet_too_wide,Your feet are too wide (2.9x hip width). Bring them in to about shoulder width.
+Sena,4,feet_too_wide,feet_too_wide,Your feet are too wide (2.9x hip width). Bring them in to about shoulder width.
+Sena,5,feet_too_wide,feet_too_wide,Your feet are too wide (2.9x hip width). Bring them in to about shoulder width.
+Sena,1,knees_inward,knees_inward,Your knees cave in at the bottom (only 35% of the distance between your ankles). Push them out over your toes.
+Sena,2,knees_inward,knees_inward,Your knees cave in at the bottom (only 32% of the distance between your ankles). Push them out over your toes.
+Sena,3,knees_inward,knees_inward,Your knees cave in at the bottom (only 48% of the distance between your ankles). Push them out over your toes.
+Sena,4,knees_inward,knees_inward,Your knees cave in at the bottom (only 40% of the distance between your ankles). Push them out over your toes.
+Sena,5,knees_inward,knees_inward,Your knees cave in at the bottom (only 41% of the distance between your ankles). Push them out over your toes.
+Sena,1,not_low_enough,not_low_enough,Go lower: your knees only bent to 97 degrees. Aim for thighs at least parallel to the floor.
+Sena,2,not_low_enough,not_low_enough,Go lower: your knees only bent to 108 degrees. Aim for thighs at least parallel to the floor.
+Sena,3,not_low_enough,not_low_enough,Go lower: your knees only bent to 112 degrees. Aim for thighs at least parallel to the floor.
+Sena,4,not_low_enough,not_low_enough,Go lower: your knees only bent to 102 degrees. Aim for thighs at least parallel to the floor.
+Sena,5,not_low_enough,not_low_enough,Go lower: your knees only bent to 101 degrees. Aim for thighs at least parallel to the floor.
+Sena,1,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 26 degrees at the bottom). Keep your chest up and your back straight.
+Sena,2,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 37 degrees at the bottom). Keep your chest up and your back straight.
+Sena,3,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 35 degrees at the bottom). Keep your chest up and your back straight.
+Sena,4,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 32 degrees at the bottom). Keep your chest up and your back straight.
+Sena,5,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 43 degrees at the bottom). Keep your chest up and your back straight.
+Sena,6,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 45 degrees at the bottom). Keep your chest up and your back straight.
+Vidit,1,correct,correct,"Good squat: knees bent to 54 degrees, feet 1.7x hip width."
+Vidit,10,correct,correct,"Good squat: knees bent to 47 degrees, feet 1.7x hip width."
+Vidit,2,correct,knees_inward,"The model flags knees caving in, but your knees stayed 112% of your ankle distance apart, so this may be a false alarm. Keep pushing them out over your toes."
+Vidit,3,correct,knees_inward,"The model flags knees caving in, but your knees stayed 116% of your ankle distance apart, so this may be a false alarm. Keep pushing them out over your toes."
+Vidit,4,correct,knees_inward,"The model flags knees caving in, but your knees stayed 114% of your ankle distance apart, so this may be a false alarm. Keep pushing them out over your toes."
+Vidit,5,correct,correct,"Good squat: knees bent to 43 degrees, feet 1.7x hip width."
+Vidit,6,correct,correct,"Good squat: knees bent to 45 degrees, feet 1.7x hip width."
+Vidit,7,correct,correct,"Good squat: knees bent to 44 degrees, feet 1.7x hip width."
+Vidit,8,correct,correct,"Good squat: knees bent to 44 degrees, feet 1.7x hip width."
+Vidit,9,correct,correct,"Good squat: knees bent to 40 degrees, feet 1.7x hip width."
+Vidit,1,feet_too_wide,feet_too_wide,Your feet are too wide (3.2x hip width). Bring them in to about shoulder width.
+Vidit,2,feet_too_wide,feet_too_wide,Your feet are too wide (3.2x hip width). Bring them in to about shoulder width.
+Vidit,3,feet_too_wide,feet_too_wide,Your feet are too wide (3.2x hip width). Bring them in to about shoulder width.
+Vidit,4,feet_too_wide,feet_too_wide,Your feet are too wide (3.2x hip width). Bring them in to about shoulder width.
+Vidit,5,feet_too_wide,feet_too_wide,Your feet are too wide (3.2x hip width). Bring them in to about shoulder width.
+Vidit,1,knees_inward,knees_inward,Your knees cave in at the bottom (only 67% of the distance between your ankles). Push them out over your toes.
+Vidit,2,knees_inward,knees_inward,Your knees cave in at the bottom (only 60% of the distance between your ankles). Push them out over your toes.
+Vidit,3,knees_inward,knees_inward,Your knees cave in at the bottom (only 49% of the distance between your ankles). Push them out over your toes.
+Vidit,4,knees_inward,knees_inward,Your knees cave in at the bottom (only 64% of the distance between your ankles). Push them out over your toes.
+Vidit,5,knees_inward,knees_inward,Your knees cave in at the bottom (only 62% of the distance between your ankles). Push them out over your toes.
+Vidit,1,not_low_enough,not_low_enough,Go lower: your knees only bent to 76 degrees. Aim for thighs at least parallel to the floor.
+Vidit,2,not_low_enough,not_low_enough,Go lower: your knees only bent to 65 degrees. Aim for thighs at least parallel to the floor.
+Vidit,3,not_low_enough,knees_inward,"The model flags knees caving in, but your knees stayed 109% of your ankle distance apart, so this may be a false alarm. Keep pushing them out over your toes."
+Vidit,4,not_low_enough,not_low_enough,Go lower: your knees only bent to 56 degrees. Aim for thighs at least parallel to the floor.
+Vidit,1,front_bent,knees_inward,"The model flags knees caving in, but your knees stayed 103% of your ankle distance apart, so this may be a false alarm. Keep pushing them out over your toes."
+Vidit,2,front_bent,knees_inward,"The model flags knees caving in, but your knees stayed 123% of your ankle distance apart, so this may be a false alarm. Keep pushing them out over your toes."
+Vidit,3,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 26 degrees at the bottom). Keep your chest up and your back straight.
+Vidit,4,front_bent,knees_inward,"The model flags knees caving in, but your knees stayed 119% of your ankle distance apart, so this may be a false alarm. Keep pushing them out over your toes."
+Vidit,5,front_bent,knees_inward,"The model flags knees caving in, but your knees stayed 115% of your ankle distance apart, so this may be a false alarm. Keep pushing them out over your toes."
+Vidit,6,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 24 degrees at the bottom). Keep your chest up and your back straight.
+Vidit,7,front_bent,front_bent,Your upper body bent forward (hip and knee angles differ by 26 degrees at the bottom). Keep your chest up and your back straight.

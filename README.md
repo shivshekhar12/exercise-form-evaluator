@@ -10,7 +10,7 @@ views. Task A uses a 7-exercise phone-video dataset. Its good/bad form labels tu
 (they are undefined, and some are duplicated with contradictory labels), so Task B uses EC3D, a squat dataset with
 defined, instructed mistakes. The Mendeley form results are kept as the contrast.
 
-**Status:** data pipeline, models, training, baselines, main experiments and ablations done (milestones M0–M10 in `plan.md`). EC3D squat checker and test-set results not yet.
+**Status:** data pipeline, models, training, baselines, main experiments, ablations and the EC3D squat checker done (milestones M0–M10b in `plan.md`). Test-set results not yet.
 
 ## Data
 - **Mendeley Data: "A Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels"**, v2, CC BY 4.0. https://data.mendeley.com/datasets/kgbb3yn47p/2
@@ -65,6 +65,10 @@ python -m src.baselines --split val
 bash scripts/run_experiments.sh                      # ~45 min on an M2 Max
 bash scripts/run_ablations.sh                        # ~75 min
 python -m src.summarize                              # -> results/summary.csv (+ summary_runs.csv per run)
+
+# 9. squat form checker on EC3D, leave-one-person-out (4 folds x 3 seeds per model, ~10 min) -> results/ec3d/
+python -m src.ec3d --report                          # counts per person x label, fault measures per label
+python -m src.ec3d --loso --model all
 ```
 _The one-time test evaluation (M11) will be added when built._
 
@@ -119,6 +123,24 @@ Ablations (Task A, GRU). Cross-view runs are compared with a model trained on al
 
 Reproduce: steps 7 and 8 above.
 
+**Task B, squat form checker (EC3D, 5 labels, 132 reps, 4 people).** Each person is held out once and predicted by
+models trained on the other 3; results are pooled over the 4 folds (`results/ec3d/summary.csv`):
+
+| Model | Mean per-label accuracy | Macro-F1 |
+|---|---|---|
+| Majority class | 0.200 | 0.095 |
+| **Logistic regression on 4 fault measures** (depth, stance width, knee/ankle distance, hip-knee angle gap) | **0.873** | **0.866** |
+| Transformer | 0.789 ± 0.017 | 0.773 ± 0.015 |
+| GRU | 0.652 ± 0.013 | 0.635 ± 0.017 |
+| MLP | 0.636 ± 0.018 | 0.618 ± 0.021 |
+
+- On Vidit alone (the paper's test person) the transformer reaches 0.867; the paper's own model reports 0.909.
+- With only 3 training people, the networks reach ~100% training accuracy and partly memorize people; four explicit
+  measurements generalize better. (Caveat: the 4 measures were chosen after looking at all 4 people's data.)
+- Feet too wide, not low enough and front bent are recognized well; the main error is correct ↔ knees inward.
+- Every prediction comes with a sentence that quotes the measurement, e.g. "Your feet are too wide (2.4x hip width).
+  Bring them in to about shoulder width." (`results/ec3d/feedback_<model>.csv`).
+
 **Decision rule, fixed before the main experiments:** form judging counts as working for an exercise only if its mean
 validation macro-F1 over 3 seeds is at least 0.70.
 
@@ -132,6 +154,7 @@ _To be completed. Seen so far:_
 - **The dataset contains duplicates with conflicting labels** (67 videos; removed). We only catch exact copies; trimmed or re-edited copies could remain.
 - **The dataset does not define "bad form".** Its page says only that videos were "manually reviewed and categorized
   according to … execution quality (good or bad)": no list of faults, no labeler details, no agreement check.
+- EC3D has only 4 people, so each squat-checker result rests on 3 training people; its poses are rotated so the torso is always upright, so true forward lean can't be measured, and its mistakes were performed on instruction, so they may be more exaggerated than real ones.
 - Validation and test are 4 people each, so per-exercise numbers rest on about 24 videos and are noisy (about ±0.10).
 
 ## Related work
@@ -147,7 +170,8 @@ _To be completed. Seen so far:_
 Claude Code (Anthropic) was used throughout. The author reviewed all of it and can explain each part.
 - Planning: project plan (`plan.md`), course notes (`COURSE_NOTES.md`), project instructions (`CLAUDE.md`).
 - Environment setup: `requirements.txt` and the venv.
-- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines), `src/summarize.py`, `scripts/run_experiments.sh` and `scripts/run_ablations.sh` (multi-seed runs and the summary table).
+- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines), `src/summarize.py`, `scripts/run_experiments.sh` and `scripts/run_ablations.sh` (multi-seed runs and the summary table), `src/ec3d.py` and `tests/test_ec3d.py` (EC3D loading with a restricted unpickler, fault measures, leave-one-person-out evaluation, feedback sentences).
+- Data inspection: checking the EC3D pickle's contents with `pickletools` before loading, and verifying what each EC3D label means from measurements.
 - Research: reading the dataset page, two papers and two online resources, and summarizing them for the related-work section and the reframe in `plan.md`.
 - Data checks: inspecting the dataset layout and the skeleton overlays, and choosing the junk-frame thresholds and the 3D torso scale from measurements on the data.
 
