@@ -1,10 +1,15 @@
 # Exercise Form Evaluator (CS 462 Deep Learning, Fall 2026)
 
-Classifies which of 7 exercises someone is doing and whether their form is good or bad,
-from pose keypoints extracted from video. Compares an MLP, a GRU/LSTM, and a small transformer, and tests
-generalization to unseen people and unseen camera views.
+**Question:** can a sequence model recognize exercises from pose keypoints across unseen people and camera views,
+and can it also judge whether the form is good or bad?
 
-**Status:** data pipeline done (inventory, keypoint extraction, preprocessing, subject-wise split + Dataset: milestones M0–M5 in `plan.md`). Models and results not yet.
+From pose keypoints extracted from video, we classify which of 7 exercises someone is doing (Task A) and whether
+their form is good or bad (Task B). We compare an MLP, a GRU/LSTM, and a small transformer, split every experiment by
+person, and test generalization to unseen camera views. Early results (validation set) suggest the answer is
+**"yes for the exercise, mostly no for form"**. Task B is reported as a careful analysis of why form labels don't
+transfer across people, not as a working form checker.
+
+**Status:** data pipeline, models, training loop and first baselines done (milestones M0–M8 in `plan.md`). Final results not yet.
 
 ## Data
 - **Mendeley Data: "A Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels"**, v2, CC BY 4.0. https://data.mendeley.com/datasets/kgbb3yn47p/2
@@ -65,7 +70,14 @@ did not do every exercise always go to train, so val and test are 4 complete peo
 Each window takes its video's label.
 
 ## Results
-_TBD._
+_Final numbers come from the test split, evaluated once (M11). Until then, validation results only (per 4 s window):_
+- Task A (exercise, 7 classes): GRU 0.899 macro-F1 vs 0.158 for always guessing the majority class.
+- Task B (good/bad form, all exercises pooled): GRU 0.565 vs 0.502 majority; joint-angle rules 0.536.
+
+Reproduce: `python -m src.train --config configs/exercise_gru.yaml`, `python -m src.train --config configs/form_gru.yaml`, `python -m src.baselines --split val`.
+
+**Decision rule, fixed before the main experiments:** form judging counts as working for an exercise only if its mean
+validation macro-F1 over 3 seeds is at least 0.70.
 
 ## Limitations
 _To be completed. Seen so far:_
@@ -74,12 +86,25 @@ _To be completed. Seen so far:_
 - Labels are per video, so setup/rest frames at the start and end of a video carry the video's good/bad label.
 - Only 26 subjects, so results have high variance.
 - Some form faults may be too subtle for keypoints to capture.
+- **The dataset does not define "bad form".** Its page says only that videos were "manually reviewed and categorized
+  according to … execution quality (good or bad)": no list of faults, no labeler details, no agreement check.
+- Validation and test are 4 people each, so per-exercise numbers rest on about 24 videos and are noisy (about ±0.10).
+
+## Related work
+- Bang & Park, "Workout Classification Using a CNN in Ensemble Learning", *Sensors* 2024: exercise classification
+  (10 classes) from MediaPipe landmarks + joint angles, mostly avatar video; no form labels, no subject-wise split.
+- Riccio, "Real-Time Fitness Exercise Classification and Counting from Video Frames", arXiv 2411.11548, 2024: BiLSTM
+  on landmarks + angles, 4 exercises; 0.88 accuracy on separately recorded gym video; no form labels; the split is not
+  described as subject-wise.
+- Good-GYM (github.com/yo-WASSUP/Good-GYM, MIT): open-source rep counter using one joint angle and two thresholds per
+  exercise; the user picks the exercise; no form model.
 
 ## AI assistance disclosure
 Claude Code (Anthropic) was used throughout. The author reviewed all of it and can explain each part.
 - Planning: project plan (`plan.md`), course notes (`COURSE_NOTES.md`), project instructions (`CLAUDE.md`).
 - Environment setup: `requirements.txt` and the venv.
-- Code written with Claude Code: `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests).
+- Code written with Claude Code: `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines).
+- Research: reading the dataset page, two papers and two online resources, and summarizing them for the related-work section and the reframe in `plan.md`.
 - Data checks: inspecting the dataset layout and the skeleton overlays, and choosing the junk-frame thresholds and the 3D torso scale from measurements on the data.
 
 _This list is updated at each milestone._

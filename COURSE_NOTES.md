@@ -366,7 +366,7 @@ Use this to keep the project inside what the course actually covers:
 
 ## 12. Project map: Exercise form evaluator → lectures
 
-Project: classify 7 exercises (push-up, squat, bicep curl, tricep extension, bent-over row, standing abs, shoulder press) from pose keypoints, and judge good vs bad form (details in `CLAUDE.md`).
+Project: classify 7 exercises (push-up, squat, bicep curl, tricep extension, bent-over row, standing side bend ("abs"), shoulder press) from pose keypoints across unseen people and views, and test whether good vs bad form can be judged (reframed 2026-11-09: exercise recognition is the main result, form is a fair attempt plus failure analysis; details in `CLAUDE.md` and `plan.md`).
 
 | Project piece | Lecture / section | Be able to explain |
 |---|---|---|
@@ -374,6 +374,7 @@ Project: classify 7 exercises (push-up, squat, bicep curl, tricep extension, ben
 | Subject-wise train/val/test split | §1 | Why a random split leaks; why test is used once |
 | Baselines and ablations | §1 (No Free Lunch, inductive bias) | Why different architectures suit different data |
 | Softmax + cross-entropy loss | §2 | CE = MLE; gradient = q − p; why −log q(true class) |
+| Logistic regression on angle statistics (baseline) | §2 | Softmax regression = a linear layer + CE; why standardize features with train statistics |
 | MLP baseline on pooled keypoints | §3 | Shapes, ReLU, dropout, weight decay, Xavier init |
 | GRU / LSTM over the keypoint sequence | §6 | Hidden state, gates, why gating helps vanishing gradients, gradient clipping |
 | Transformer encoder + positional encoding | §7 | Q/K/V, softmax(QKᵀ/√d)V shapes, multi-head, why position info must be added |
@@ -385,6 +386,8 @@ Things **outside** the lectures. Label as extensions and don't over-claim:
 - MediaPipe Pose (a pretrained CNN-based estimator we use as a fixed tool; we do not train it)
 - Joint-angle rule baseline (hand-written geometry, not learned)
 - Per-view / cross-view evaluation design
+- Rep counter in the demo (a state machine on one joint angle, not learned)
+- Pre-registered decision rule for Task B (val macro-F1 ≥ 0.70 over 3 seeds), standard experimental practice rather than lecture material
 
 Exam angle: the same pieces are exam material (shapes, gradients, LSTM/attention calculations). Practice tracing
 `(B, T, 33×3)` through the GRU and transformer by hand.

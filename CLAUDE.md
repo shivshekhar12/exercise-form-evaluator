@@ -17,7 +17,8 @@ so keep code simple, readable, and close to how the lectures do things.
 6. When a milestone is done, mark it `✅` in `plan.md` with the date and one line on any deviation, then pause so the student can review before the next one.
 
 ## Status
-- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05), M6–M7 done (2026-11-07), M8 done (2026-11-09). Next up: M9 (main experiments), but first decide how to handle the weak form task (see plan M8 line) in `plan.md`.
+- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05), M6–M7 done (2026-11-07), M8 done (2026-11-09). **Reframed 2026-11-09** (see "Reframe" in `plan.md`). Next up: M8b (fair form baselines), then M9 in `plan.md`.
+- **Form findings (M7–M8, 2026-11-09, val, per window):** Task A `exercise_gru` 0.899 macro-F1 (majority 0.158); 6/7 exercises ≥0.91 recall, shoulder press 0.62 (28% called squat) (from a debug script, not yet from a committed command, so don't quote until M11/M12 regenerates it). Task B `form_gru` 0.565 (majority 0.502), memorizes people (val loss rises after epoch 3); joint-angle rules 0.536 on val and only 0.52–0.60 on train. The dataset never defines "bad". The "abs" exercise is a standing dumbbell **side bend**. Decision rule: form "works" for an exercise only at mean val macro-F1 ≥ 0.70 over 3 seeds.
 - GitHub (private): https://github.com/shivshekhar12/exercise-form-evaluator. Commit + push after each milestone. The repo root is now `DL/` itself.
 - **Data (M2 gate findings, 2026-11-03):**
   - Mendeley set is in `data/raw/Dataset Exercise Quality-wise/<exercise>/<good|bad>/<front|side|diagonal>/subject_NNN_<exercise>_<good|bad>_<view>.mp4`. 1,042 MP4s, 2.9 GB.
@@ -37,22 +38,23 @@ so keep code simple, readable, and close to how the lectures do things.
 - Presentation: Week 12 (Fri Nov 20) or Week 13 (Wed Nov 25). The artifact is due before the assigned slot. Final exam Dec 4.
 
 ## Project
-- **Question:** From pose keypoints alone, can a sequence model tell *which* exercise someone is doing (7 exercises: push-up, squat, bicep curl, overhead tricep extension, bent-over row, standing abs, shoulder press) and whether the *form* is good or bad, and does it hold up on **unseen people and unseen camera views**?
+- **Question (reframed 2026-11-09):** Can a sequence model recognize exercises from keypoints across **unseen people and camera views**, and can it also judge form? (7 exercises: push-up, squat, bicep curl, overhead tricep extension, bent-over row, standing dumbbell side bend ("abs"), shoulder press.) Expected answer: "yes, and mostly no, here's why." Task A is the headline; Task B gets a time-boxed fair attempt and then an honest failure analysis.
 - **Data:**
   - **Primary: Mendeley "Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels"** (https://data.mendeley.com/datasets/kgbb3yn47p/2, CC BY 4.0). We use **all 7 exercises** (decided at the M2 gate; originally 3). 24–26 subjects per exercise, 3 smartphone views (front, side, diagonal), raw MP4, labeled by subject / exercise / good-or-bad.
   - **Secondary (optional): Kaggle "LSTM Exercise Classification: Push Up Videos"** (https://www.kaggle.com/datasets/mohamadashrafsalama/pushup). **Contents, labels, and license are unverified** (the page needs a login). Look before using. Intended role: a second source for a cross-dataset generalization test on push-ups, not required for the core results.
 - **Pipeline:** video → pretrained pose estimator (MediaPipe Pose) → cached keypoints → normalize → fixed-length sequence → our classifiers.
 - **Model:** (a) MLP baseline on pooled/flattened features, (b) GRU or LSTM, (c) small transformer encoder. Compare all three.
-- **Tasks:** **A** exercise recognition (7-way). **B** form quality (good/bad), reported per exercise.
+- **Tasks:** **A** exercise recognition (7-way), the main result. **B** form quality (good/bad), pooled and per exercise, judged against the pre-registered rule (mean val macro-F1 ≥ 0.70 over 3 seeds).
 - **Objective:** cross-entropy (class-weighted if good/bad is imbalanced). CE = MLE for classification (COURSE_NOTES §2).
 - **Algorithm:** Adam, cosine LR schedule, dropout, weight decay, gradient clipping for the RNN, and keypoint augmentation (mirror, jitter, time-stretch).
-- **Evaluation:** split **by subject**. Accuracy, macro-F1, confusion matrices. Baselines: majority class, a hand-written joint-angle rule, and the MLP. Ablations: model type; all views vs single view; **train on 2 views, test on the held-out view**; with/without augmentation.
-- **Demo:** run on a video file or live webcam: skeleton overlay, predicted exercise, form verdict. Keep a pre-recorded fallback in case the webcam misbehaves during the presentation.
-- **Failure analysis:** occluded landmarks (side view hides the far limbs), view mismatch, subtle faults the keypoints can't show, noisy labels.
+- **Evaluation:** split **by subject**. Accuracy, macro-F1, confusion matrices. Baselines: majority class, hand-written joint-angle rules (3D all-view and view-aware 2D), angle statistics + logistic regression, and the MLP. Ablations (Task A first): model type; all views vs single view; **train on 2 views, test on the held-out view**; with/without augmentation; coordinates vs coordinates + joint angles.
+- **Demo:** run on a video file or live webcam: skeleton overlay, predicted exercise + confidence, rep counter, and rule-based cues for named faults (labeled as rules). **No learned good/bad verdict** unless that exercise passed the decision rule. Bad landmarks → "step back", never "bad form". Keep a pre-recorded fallback in case the webcam misbehaves during the presentation.
+- **Failure analysis:** occluded landmarks (side view hides the far limbs), view mismatch, the shoulder-press ↔ squat confusion, and **why form doesn't transfer across people** (memorizing people, undefined labels, setup/rest frames, faults the keypoints can't show).
+- **Related work (for slides):** Bang & Park 2024 (Sensors, 1D-CNN, exercise only, avatar data, no subject split); Riccio 2024 (arXiv 2411.11548, BiLSTM on landmarks + angles, exercise only, 0.88 on held-out gym video, split not subject-wise); Good-GYM (open-source rep counter, one angle + two thresholds, no form model). None evaluates form across unseen people.
 
 ### Open decisions (resolve after looking at the data)
 1. Use all three views or start with side view only? Default: all, with a per-view breakdown.
-2. Separate models for A and B, or one 14-class model (exercise × good/bad)? Default: two separate models with the same architecture.
+2. Separate models for A and B, or one 14-class model (exercise × good/bad)? **Decided:** two separate models with the same architecture, plus per-exercise form models in M9 as the fair Task B attempt.
 3. Whether the Kaggle set adds anything (depends on what it actually contains).
 
 ## What gets graded (design every choice against this)

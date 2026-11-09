@@ -15,6 +15,31 @@ The machine is an M2 Max (32 GB) with system Python 3.13. MediaPipe wheels may n
 The first milestone copies this plan to `DL/plan.md` (where the user asked for it). Every milestone ends with a validation command that must pass before moving on.
 Paths are relative to `/Users/shivshekhar/Desktop/DL`.
 
+## Reframe (2026-11-09, agreed with the student after M8)
+**New question:** *Can a sequence model recognize exercises from keypoints across unseen people and camera views, and
+can it also judge form?* Expected answer: "yes, and mostly no, here's why."
+
+Why we changed it. The evidence after M7–M8 (val split, per 4 s window):
+- Task A works: `exercise_gru` reaches 0.899 val macro-F1 on 4 unseen people (majority baseline 0.158).
+- Task B is near chance with every method tried. `form_gru`: 0.565 val macro-F1 (majority 0.502); val loss is lowest at
+  epoch 3 and then rises while train acc climbs to 0.79 (it memorizes people). Joint-angle rules: 0.536 on val and only
+  0.52–0.60 even on **train**, where their thresholds were fitted.
+- The dataset page never defines "bad form" ("manually reviewed and categorized … execution quality (good or bad)"; no
+  fault list, no labeler details, no paper). Published keypoint-exercise papers we read (Bang & Park 2024, Sensors;
+  Riccio 2024, arXiv 2411.11548) classify the exercise only, not form, and neither describes a subject-wise split.
+  Practitioner advice (Hugging Face forum thread) is to use ML for exercise recognition and rules for *named* faults
+  rather than a binary good/bad classifier.
+
+What changes:
+- **Task A is the headline result.** All model comparisons, cross-view tests and ablations are reported for Task A first.
+- **Task B gets one time-boxed set of fair attempts (half a day: M8b + the per-exercise runs in M9)** and is then
+  reported as an evidence-backed negative or partial result, per exercise and per view.
+- **Pre-registered decision rule:** a form model counts as "working" for an exercise only if its mean val macro-F1 over
+  3 seeds is ≥ 0.70. Exercises that pass may show a learned form verdict in the demo; the rest may not.
+- **Demo:** exercise + confidence + rep counter + clearly labeled rule-based cues. No learned good/bad verdict unless
+  the decision rule passes.
+- **Out of scope now:** rep-segmented windows, a new dataset, the Kaggle test (M14) unless everything else is done.
+
 ---
 
 ## M0 · Repo setup (15 min) ✅ 2026-11-03 (also gitignored *.pdf and models_ext/; added .gitkeep to empty dirs; pushed to private GitHub repo)
@@ -142,19 +167,40 @@ Pick the thresholds on **train** only, then report on val.
 
 **Validate:** `.venv/bin/python -m src.baselines --split val` prints accuracy and F1 per task.
 
-## M9 · Main experiments (build ~20 min · compute ~1 h unattended · your review ~30 min)
-- `scripts/run_experiments.sh`: tasks {A, B} × models {mlp, gru, transformer} × seeds {0, 1, 2}.
+## M8b · Fair form attempts, part 1: better baselines (added 2026-11-09 · build ~1 h · your review ~30 min)
+Time-boxed (see Reframe). All in `src/baselines.py`, thresholds and weights fitted on **train** only:
+- **View-aware 2D angle rules.** M8 used 3D angles (MediaPipe's z is its noisiest output) on all views at once. Now:
+  2D (x, y) angles, and each rule is fitted and scored **only on the view that can see its fault** (e.g. squat depth
+  and push-up hip sag from the side). Fix the abs rule: the exercise is a standing dumbbell **side bend**, so measure the
+  sideways torso tilt, not forward hip flexion.
+- **Angle-statistics + logistic regression** (lecture 2: softmax regression), for both tasks. Per window and per joint
+  angle: mean, min, max, range, std, mean |velocity|. Standardized with train statistics. For form: one model per
+  exercise, so it gets the same "true exercise" help as the rules.
+- Keep the M8 3D all-view rules in the table, so the change is visible.
+
+**Validate:** `.venv/bin/python -m src.baselines --split val` prints the new rows next to the M8 rows.
+
+## M9 · Main experiments (build ~30 min · compute ~1–2 h unattended · your review ~30 min)
+- `scripts/run_experiments.sh`:
+  - Task A: models {mlp, gru, transformer} × seeds {0, 1, 2} = 9 runs.
+  - Task B, pooled: models {mlp, gru, transformer} × seeds {0, 1, 2} = 9 runs.
+  - **Task B, per exercise** (fair form attempt, part 2): a config field `exercise: <name>` restricts the dataset to one
+    exercise; GRU × 7 exercises × seeds {0, 1, 2} = 21 runs. Apply the decision rule from the Reframe.
 - `src/summarize.py` writes `results/summary.csv` with the mean ± std of val accuracy and macro-F1.
-- Tune a little on **val only** (T, hidden size, dropout).
+- Tune a little on **val only** (T, hidden size, dropout), Task A first.
 
-**Validate:** `bash scripts/run_experiments.sh && .venv/bin/python -m src.summarize` produces a summary table with 18 runs.
+**Validate:** `bash scripts/run_experiments.sh && .venv/bin/python -m src.summarize` produces a summary table with 39 runs
+(grouped into 6 + 7 rows).
 
-## M10 · Ablations (build ~20 min · compute ~1 h unattended · your review ~30 min)
+## M10 · Ablations (build ~30 min · compute ~1 h unattended · your review ~30 min)
+Reported for Task A (Task B pooled shown alongside, but not the focus):
 - views: all vs side only
 - **cross-view:** train on 2 views, test on the held-out view, still on held-out subjects
 - augmentation on vs off
+- **input features:** coordinates (99) vs coordinates + 12 joint angles (111). Riccio 2024 found the mix helped on
+  unseen gym video.
 
-All are config flags (`views`, `train_views`, `eval_views`, `augment`) in the same `train.py`.
+All are config flags (`views`, `train_views`, `eval_views`, `augment`, `features`) in the same `train.py`.
 
 **Validate:** the new rows appear in `results/summary.csv`.
 
@@ -168,24 +214,32 @@ All are config flags (`views`, `train_views`, `eval_views`, `augment`) in the sa
 ## M12 · Analysis + failure cases (build ~1.5 h · your review ~1 h: you must be able to interpret every figure)
 `notebooks/analysis.ipynb`:
 - learning curves: train vs val loss and macro-F1 for the best run of each model, with one sentence each diagnosing under/overfitting
-- **attention map slide:** for a few test windows (one good and one bad per exercise), plot
+- **attention map slide** (Task A transformer): for a few test windows (one per exercise, plus the shoulder-press ↔ squat confusions), plot
   - the last layer's attention averaged over heads, as a `T × T` heatmap
   - "how much attention each frame receives" (column means) as a line under a plot of a key joint angle over time (e.g. knee angle for squat)
-  - the question it answers: does the model attend to the bottom of the rep, where form faults show up? Say honestly if it doesn't. Attention is a hint, not a full explanation
-- the worst misclassified clips, with skeleton overlays
+  - the question it answers: does the model attend to the moving part of the rep (e.g. the bottom of a squat)? Say honestly if it doesn't. Attention is a hint, not a full explanation
+- the worst misclassified clips, with skeleton overlays (Task A: shoulder press called squat)
 - dropped-landmark % vs error rate per view
+- **"Why form doesn't transfer" section** (Task B): train-vs-val curves of the form models (memorizing people); rules that
+  can't fit even train; the predicted-"bad" rate per exercise (shortcuts by exercise, not form); per-exercise and
+  per-view results against the decision rule; side-by-side skeleton clips of one subject's good vs bad set; what the
+  dataset does not document
 
 **Validate:** the notebook runs top to bottom from a fresh kernel and every figure is saved to `results/figures/`.
 
 ## M13 · Demo (build ~1 h · ~1 h with you at the webcam)
 `demo/run_demo.py --video <path>` or `--webcam`:
-- MediaPipe → buffer of the last T frames → the same preprocessing → both models
-- overlays the skeleton, the predicted exercise and the form verdict with a confidence score
+- MediaPipe → buffer of the last T frames → the same preprocessing → the Task A model
+- overlays the skeleton, the predicted exercise with a confidence score, and a **rep counter** (a state machine on the
+  exercise's main joint angle: e.g. squat counts standing → knee below threshold → standing)
+- **form:** 1–2 rule-based cues per exercise for named faults (e.g. "squat depth: shallow"), labeled on screen as rules.
+  A learned good/bad verdict appears only for exercises that passed the M9 decision rule
+- landmark quality check: if the body isn't visible, say "step back / full body in frame", never "bad form"
 - keeps a pre-recorded fallback video
 
-**Validate:** `.venv/bin/python demo/run_demo.py --video data/raw/<a test-split video>` shows the correct exercise label. A webcam run gives a live overlay at ≥15 fps.
+**Validate:** `.venv/bin/python demo/run_demo.py --video data/raw/<a test-split video>` shows the correct exercise label and a plausible rep count. A webcam run gives a live overlay at ≥15 fps.
 
-## M14 · Stretch: Kaggle cross-dataset test (optional, ~1 h)
+## M14 · Stretch: Kaggle cross-dataset test (optional, ~1 h; only if everything else is done, see Reframe)
 - Download and inspect the Kaggle push-up set, and check its license.
 - If it has good/bad labels, evaluate the trained Task B model on it **without retraining**, as a domain-shift test.
 
@@ -207,21 +261,31 @@ after the student has reviewed it and can explain it. Estimates are per mileston
 | Nov 3 | M0–M3 ✅ | |
 | Nov 5 (Thu) | M4 ✅, M5 | review preprocess.py + the dataset/split code |
 | Nov 6 (Fri) | M6, M7 | review models.py carefully (GRU gates, attention shapes); train one model |
-| Nov 7–8 (weekend) | M8, M9, M10 (runs unattended) | review baselines; read the results table |
-| Nov 9 (Mon) | M11 (test once), M12 | interpret every figure in your own words |
-| Nov 10 (Tue) | M13 demo | test the webcam demo yourself; record the fallback video |
-| Nov 11–12 | buffer: M14 (optional), fixes, anything that slipped | |
-| Nov 13–18 | M15: README by Claude; **slides and rehearsal by you** | explain every file out loud at least once; practice Q&A |
+| Nov 7–8 (weekend) | M6 ✅, M7 ✅ (slipped ~2 days) | |
+
+Revised 2026-11-09 after the reframe:
+
+| Date | Work | Student's part |
+|---|---|---|
+| Nov 9 (Mon) | M8 ✅, reframe docs, M8b, start M9 runs | watch 2–3 good/bad pairs of one subject; review models.py |
+| Nov 10 (Tue) | M9 (unattended) + summary, M10 build + runs | review train.py + baselines.py; read the results table |
+| Nov 11 (Wed) | M11 (test once), M12 | interpret every figure in your own words |
+| Nov 12 (Thu) | M13 demo | ~1 h at the webcam with Claude; record the fallback video |
+| Nov 13 | buffer (anything that slipped) | |
+| Nov 14–18 | M15: README by Claude; **slides and rehearsal by you** | explain every file out loud at least once; practice Q&A |
 | Nov 19 | rest / final run-through | |
 | **Nov 20 (Fri)** | **Presentation** (or Nov 25 if assigned Week 13) | |
 
-That leaves about a week of slack before Nov 20 for review and rehearsal, which is where most of the 15
-presentation-and-understanding points come from.
+Slack is now one buffer day plus the rehearsal week. Don't add scope.
 
 ## Risks
 - **Unknown dataset layout:** M2 is a gate. Adapt the inventory parsing and decide between windows and whole-video samples before writing M4/M5.
 - **MediaPipe on Python 3.13:** pinned to 3.12 in M1.
 - **Few subjects for Task B:** report the std over seeds and keep the models small.
+- **Task B may not work at all (realized 2026-11-09):** handled by the Reframe: a time box, a pre-registered decision
+  rule, and an honest failure analysis instead of more tuning.
+- **Val is only 4 people:** per-exercise numbers on val rest on ~24 videos (about ±0.10 standard error), so don't
+  over-read single runs; use 3 seeds.
 - **MPS op gaps:** set `PYTORCH_ENABLE_MPS_FALLBACK=1`. Models are small, so CPU is fine too.
 
 ## End-to-end verification
