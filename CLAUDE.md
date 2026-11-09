@@ -17,7 +17,7 @@ so keep code simple, readable, and close to how the lectures do things.
 6. When a milestone is done, mark it `✅` in `plan.md` with the date and one line on any deviation, then pause so the student can review before the next one.
 
 ## Status
-- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05), M6–M7 done (2026-11-07), M8 done (2026-11-09). **Reframed 2026-11-09** (see "Reframe" in `plan.md`). M8b done, M5b (dedupe) done (2026-11-09). **Scope decided 2026-11-09: exercise recognition (Mendeley) + squat form checker with feedback (EC3D)**, see "Scope decision" in `plan.md`. M9 done, M10 done (2026-11-09; ablations, see plan.md: the side view is the one view that does not transfer, 0.547 vs 0.917). M10b done (2026-11-09; EC3D squat checker, leave-one-person-out: transformer 0.789 mean per-label accuracy, logistic regression on 4 fault measures 0.873, see plan.md). Next up: M11 (test once), after the student reviews. Target: finish code by Wed Nov 11, slides Thu Nov 12.
+- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05), M6–M7 done (2026-11-07), M8 done (2026-11-09). **Reframed 2026-11-09** (see "Reframe" in `plan.md`). M8b done, M5b (dedupe) done (2026-11-09). **Scope decided 2026-11-09: exercise recognition (Mendeley) + squat form checker with feedback (EC3D)**, see "Scope decision" in `plan.md`. M9 done, M10 done (2026-11-09; ablations, see plan.md: the side view is the one view that does not transfer, 0.547 vs 0.917). M10b done (2026-11-09; EC3D squat checker, leave-one-person-out: transformer 0.789 mean per-label accuracy, logistic regression on 4 fault measures 0.873, see plan.md). M11 done (2026-11-09, test evaluated once: exercise GRU 0.938 / transformer 0.935 / MLP 0.917 window macro-F1; side view unseen 0.522; see plan.md). **The test split is now spent: no more tuning.** Next up: M12 (analysis). Target: finish code by Wed Nov 11, slides Thu Nov 12.
 - **Dedupe (M5b, 2026-11-09):** 1,042 videos but only 1,008 unique files. All 67 videos in duplicate groups are dropped (`src/dedupe.py` → `data/duplicates.csv`; `load_index()` in `src/data.py` applies it). 21 groups were filed as both good and bad, 6 as two exercises, 10 under two subject IDs (subjects 5/19 in test shared files with 6/20 in train). 975 videos kept; split still 18/4/4 people; 12,510 windows.
 - **Form findings (val, per window, after dedupe):** Task A `exercise_gru` 0.922 macro-F1 (majority acc 0.164), logistic regression 0.826. Before dedupe: 0.899; 6/7 exercises ≥0.91 recall, shoulder press 0.62 (28% called squat) (from a debug script, not yet from a committed command, so don't quote until M11/M12 regenerates it). Task B `form_gru` 0.579 (majority acc 0.506), memorizes people (val loss lowest at epoch 3); rules 0.544 (3D) / 0.541 (2D one view), and only 0.52–0.66 on train; logistic regression per exercise 0.614 (best squat 0.660). Squat depth (the fault the student saw in subject 3) differs in the expected direction in only 9/17 side-view train/val pairs (debug script; regenerate in M12 before quoting). **Student's viewing of side-view squat pairs (2026-11-09): "bad" is a different fault per person:** subject 3 = not deep enough; subject 2 = feet/heels leave the ground; subject 24 = base (stance) moved. So one Mendeley "bad" label mixes several unnamed faults, which is why depth rules and models don't transfer (subject 24 ≈ EC3D "feet too wide"; heel lift isn't an EC3D class). The dataset never defines "bad". The "abs" exercise is a standing dumbbell **side bend**. Decision rule: form "works" for an exercise only at mean val macro-F1 ≥ 0.70 over 3 seeds.
 - GitHub (private): https://github.com/shivshekhar12/exercise-form-evaluator. Commit + push after each milestone. The repo root is now `DL/` itself.
@@ -93,7 +93,7 @@ DL/
 │   ├── plot_curves.py   # train vs val curves → results/<run>/curves.png                         [done]
 │   ├── baselines.py     # majority, 3D + view-aware 2D angle rules, angle-stats logistic regression [done]
 │   ├── ec3d.py          # EC3D squat checker: safe load, fault measures, leave-one-person-out, feedback() [done]
-│   ├── evaluate.py      # loads checkpoint, computes test metrics (run ONCE on test)
+│   ├── evaluate.py      # every run on TEST once: window + video scores, per-view/exercise, confusion PNGs [done]
 │   └── utils.py         # seed, device, CSV logger                                               [done]
 ├── notebooks/           # analysis + visualizations for the presentation
 ├── demo/                # video/webcam demo script
@@ -137,7 +137,8 @@ python -m src.plot_curves results/exercise_gru                                # 
 python -m src.baselines --split val                                           # M8: majority + joint-angle rules
 bash scripts/run_experiments.sh && bash scripts/run_ablations.sh && python -m src.summarize  # M9 + M10 -> results/summary.csv
 python -m src.ec3d --report && python -m src.ec3d --loso --model all          # M10b: EC3D squat checker -> results/ec3d/
-python -m src.evaluate --run results/<run_name>
+python -m src.evaluate                                                        # M11: ONE-TIME test evaluation of every run -> results/test/
+python -m src.baselines --split test
 ```
 
 ## Conventions

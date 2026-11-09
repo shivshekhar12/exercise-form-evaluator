@@ -264,7 +264,7 @@ All are config flags (`views`, `train_views`, `eval_views`, `augment`, `features
 **Validate:** `.venv/bin/python -m src.ec3d --report` prints the counts; `.venv/bin/python -m src.ec3d --loso
 --model gru` prints per-fold and per-label accuracy and writes `results/ec3d/`.
 
-## M11 · Final test evaluation (~20 min, run ONCE)
+## M11 · Final test evaluation (~20 min, run ONCE) ✅ 2026-11-09 (run early: the student said to go ahead. All 42 M9/M10 runs evaluated once with their val-picked best.pt; first checked on VAL that evaluate.py reproduces train.py's best val F1 exactly (4 runs incl. cross-view, angles, squat-only). Test macro-F1 (window): exercise GRU 0.938, transformer 0.935, MLP 0.917, logistic regression 0.877; cross-view front 0.846 vs 0.958, diagonal 0.821 vs 0.934, side 0.522 vs 0.896; Mendeley form pooled 0.569, squat-only 0.739 (22 videos). Main confusion: tricep -> shoulder press. EC3D needs no test run: leave-one-person-out already holds each person out)
 - `src/evaluate.py --run <best runs>` evaluates on the test split.
 - Outputs: confusion matrices (PNG), a per-exercise and per-view breakdown, and video-level accuracy if windows were used.
 - Freeze the results into the README.

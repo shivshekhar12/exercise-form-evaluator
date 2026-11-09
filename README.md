@@ -10,7 +10,7 @@ views. Task A uses a 7-exercise phone-video dataset. Its good/bad form labels tu
 (they are undefined, and some are duplicated with contradictory labels), so Task B uses EC3D, a squat dataset with
 defined, instructed mistakes. The Mendeley form results are kept as the contrast.
 
-**Status:** data pipeline, models, training, baselines, main experiments, ablations and the EC3D squat checker done (milestones M0–M10b in `plan.md`). Test-set results not yet.
+**Status:** data pipeline, models, training, baselines, main experiments, ablations, the EC3D squat checker and the one-time test evaluation done (milestones M0–M11 in `plan.md`). Analysis, demo and slides next.
 
 ## Data
 - **Mendeley Data: "A Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels"**, v2, CC BY 4.0. https://data.mendeley.com/datasets/kgbb3yn47p/2
@@ -69,8 +69,11 @@ python -m src.summarize                              # -> results/summary.csv (+
 # 9. squat form checker on EC3D, leave-one-person-out (4 folds x 3 seeds per model, ~10 min) -> results/ec3d/
 python -m src.ec3d --report                          # counts per person x label, fault measures per label
 python -m src.ec3d --loso --model all
+
+# 10. ONE-TIME test evaluation of every M9/M10 run (weights picked on val) -> results/test/
+python -m src.evaluate
+python -m src.baselines --split test
 ```
-_The one-time test evaluation (M11) will be added when built._
 
 ## Pose estimation
 Keypoints come from **MediaPipe PoseLandmarker** (`pose_landmarker_full`), a pretrained model used as a fixed
@@ -93,7 +96,45 @@ val 141 videos (71 good / 70 bad), test 161 videos (81 good / 80 bad). Training-
 Each window takes its video's label.
 
 ## Results
-_Final numbers come from the test split, evaluated once (M11). Until then, validation results only (per 4 s window):_
+
+### Test set (4 unseen people, evaluated once, M11)
+Every run from M9 and M10 was evaluated once on the test people with the weights picked on validation; nothing was
+tuned afterwards (`python -m src.evaluate` → `results/test/`; baselines: `python -m src.baselines --split test`).
+Macro-F1, mean ± std over 3 seeds. "Window" = one 4 s clip; "video" = window logits averaged over the whole video.
+
+| Task A: exercise (7 classes) | Window macro-F1 | Video macro-F1 |
+|---|---|---|
+| GRU | **0.938 ± 0.009** | 0.952 ± 0.012 |
+| Transformer | 0.935 ± 0.002 | **0.958 ± 0.004** |
+| MLP (ignores frame order) | 0.917 ± 0.012 | 0.942 ± 0.007 |
+| Angle statistics + logistic regression | 0.877 | |
+| Majority class | 0.040 | |
+
+- Bicep curl, push-up and squat are recognized almost perfectly. The main confusion is **tricep extension → shoulder
+  press** (GRU: 13 of 72 tricep videos), both overhead arm movements (`results/test/confusion_exercise_*.png`).
+
+| Cross-view (GRU, scored on one view) | Trained on all 3 views | Trained on the other 2 views |
+|---|---|---|
+| front | 0.958 ± 0.011 | 0.846 ± 0.018 |
+| diagonal | 0.934 ± 0.005 | 0.821 ± 0.049 |
+| side | 0.896 ± 0.010 | **0.522 ± 0.062** |
+
+- On the test people every unseen view costs ~11 points, and the side view collapses to 0.52 (val showed the same
+  pattern, with smaller drops for front and diagonal). Camera views must be in the training data.
+- Side view only: 0.883 (vs 0.896 for the side view when trained on all views). No augmentation 0.922, + joint
+  angles 0.932, vs 0.938: neither matters here.
+
+| Mendeley good/bad form (the contrast) | Window macro-F1 | Video macro-F1 |
+|---|---|---|
+| GRU, all exercises pooled | 0.569 ± 0.027 | 0.584 ± 0.049 |
+| GRU, squat only | 0.739 ± 0.027 | 0.717 ± 0.052 |
+| Logistic regression per exercise (squat) | 0.590 (0.682) | |
+| Majority class | 0.338 | |
+
+- Pooled form stays near chance on new people. Squat-only stays above the pre-registered 0.70 bar on test too, but it
+  rests on 22 videos from 4 people (±0.05 between seeds), so it is a weak positive, not a form checker.
+
+### Validation (used for every decision)
 Mean ± std over 3 seeds (`results/summary.csv`):
 
 | Experiment | Val macro-F1 |
@@ -170,7 +211,7 @@ _To be completed. Seen so far:_
 Claude Code (Anthropic) was used throughout. The author reviewed all of it and can explain each part.
 - Planning: project plan (`plan.md`), course notes (`COURSE_NOTES.md`), project instructions (`CLAUDE.md`).
 - Environment setup: `requirements.txt` and the venv.
-- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines), `src/summarize.py`, `scripts/run_experiments.sh` and `scripts/run_ablations.sh` (multi-seed runs and the summary table), `src/ec3d.py` and `tests/test_ec3d.py` (EC3D loading with a restricted unpickler, fault measures, leave-one-person-out evaluation, feedback sentences).
+- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines), `src/summarize.py`, `scripts/run_experiments.sh` and `scripts/run_ablations.sh` (multi-seed runs and the summary table), `src/ec3d.py` and `src/evaluate.py` (test evaluation, video-level scores, confusion matrices), `tests/test_ec3d.py` (EC3D loading with a restricted unpickler, fault measures, leave-one-person-out evaluation, feedback sentences).
 - Data inspection: checking the EC3D pickle's contents with `pickletools` before loading, and verifying what each EC3D label means from measurements.
 - Research: reading the dataset page, two papers and two online resources, and summarizing them for the related-work section and the reframe in `plan.md`.
 - Data checks: inspecting the dataset layout and the skeleton overlays, and choosing the junk-frame thresholds and the 3D torso scale from measurements on the data.

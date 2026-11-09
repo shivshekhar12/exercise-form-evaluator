@@ -1,0 +1,28 @@
+task,method,exercise,view,acc,macro_f1
+exercise,majority,all,all,0.1607987388334209,0.03957834831533338
+form,majority,all,all,0.5112979506043089,0.33831710709318497
+form,"3D rules, all views (M8) (3d_hip_low)",abs,all,0.5686274509803921,0.4624434389140271
+form,"3D rules, all views (M8) (3d_elbow_range)",back,all,0.534965034965035,0.5349138616161493
+form,"3D rules, all views (M8) (3d_shoulder_range)",bicep_curl,all,0.51875,0.5160276555625393
+form,"3D rules, all views (M8) (3d_hip_low)",push_up,all,0.4316546762589928,0.36175530369078757
+form,"3D rules, all views (M8) (3d_elbow_range)",shoulder,all,0.525,0.4602194489136264
+form,"3D rules, all views (M8) (3d_knee_low)",squat,all,0.5236220472440944,0.5121200095245655
+form,"3D rules, all views (M8) (3d_shoulder_range)",tricep,all,0.6289308176100629,0.6287986704653372
+form,"3D rules, all views (M8)",all,all,0.5428271150814503,0.527843814095471
+form,"2D rules, one view (M8b) (2d_tilt_high)",abs,front,0.45098039215686275,0.45013477088948783
+form,"2D rules, one view (M8b) (2d_hip_median)",back,side,0.6836734693877551,0.6533150747460915
+form,"2D rules, one view (M8b) (2d_elbow_range)",bicep_curl,side,0.6818181818181818,0.6773112061017517
+form,"2D rules, one view (M8b) (2d_hip_low)",push_up,side,0.6818181818181818,0.6757894736842105
+form,"2D rules, one view (M8b) (2d_elbow_high)",shoulder,front,0.5428571428571428,0.47804473902236955
+form,"2D rules, one view (M8b) (2d_knee_low)",squat,side,0.47058823529411764,0.3799392097264438
+form,"2D rules, one view (M8b) (2d_elbow_range)",tricep,side,0.44761904761904764,0.3092105263157895
+form,"2D rules, one view (M8b)",all,mixed,0.560126582278481,0.541311612364244
+exercise,angle stats + logistic regression,all,all,0.8759852863899107,0.8767140046035268
+form,angle stats + logistic regression,abs,all,0.6078431372549019,0.6017007983339119
+form,angle stats + logistic regression,back,all,0.5909090909090909,0.5785376912903835
+form,angle stats + logistic regression,bicep_curl,all,0.6125,0.6099248948134166
+form,angle stats + logistic regression,push_up,all,0.6330935251798561,0.6236661888835802
+form,angle stats + logistic regression,shoulder,all,0.44285714285714284,0.43939627290928696
+form,angle stats + logistic regression,squat,all,0.6850393700787402,0.6822020644354082
+form,angle stats + logistic regression,tricep,all,0.5911949685534591,0.5892289348171702
+form,angle stats + logistic regression,all,all,0.5911718339464004,0.5896733647729717
