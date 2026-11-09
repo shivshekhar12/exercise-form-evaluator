@@ -17,8 +17,8 @@ so keep code simple, readable, and close to how the lectures do things.
 6. When a milestone is done, mark it `✅` in `plan.md` with the date and one line on any deviation, then pause so the student can review before the next one.
 
 ## Status
-- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05), M6–M7 done (2026-11-07), M8 done (2026-11-09). **Reframed 2026-11-09** (see "Reframe" in `plan.md`). Next up: M8b (fair form baselines), then M9 in `plan.md`.
-- **Form findings (M7–M8, 2026-11-09, val, per window):** Task A `exercise_gru` 0.899 macro-F1 (majority 0.158); 6/7 exercises ≥0.91 recall, shoulder press 0.62 (28% called squat) (from a debug script, not yet from a committed command, so don't quote until M11/M12 regenerates it). Task B `form_gru` 0.565 (majority 0.502), memorizes people (val loss rises after epoch 3); joint-angle rules 0.536 on val and only 0.52–0.60 on train. The dataset never defines "bad". The "abs" exercise is a standing dumbbell **side bend**. Decision rule: form "works" for an exercise only at mean val macro-F1 ≥ 0.70 over 3 seeds.
+- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05), M6–M7 done (2026-11-07), M8 done (2026-11-09). **Reframed 2026-11-09** (see "Reframe" in `plan.md`). M8b done (2026-11-09). Next up: M9 (main experiments incl. per-exercise form runs) in `plan.md`.
+- **Form findings (M7–M8, 2026-11-09, val, per window):** Task A `exercise_gru` 0.899 macro-F1 (majority 0.158); 6/7 exercises ≥0.91 recall, shoulder press 0.62 (28% called squat) (from a debug script, not yet from a committed command, so don't quote until M11/M12 regenerates it). Task B `form_gru` 0.565 (majority 0.502), memorizes people (val loss rises after epoch 3); joint-angle rules 0.536 on val and only 0.52–0.60 on train. M8b: view-aware 2D rules 0.495, angle-stats logistic regression 0.593 (best exercise 0.63); exercise-task logistic regression 0.819. The dataset never defines "bad". The "abs" exercise is a standing dumbbell **side bend**. Decision rule: form "works" for an exercise only at mean val macro-F1 ≥ 0.70 over 3 seeds.
 - GitHub (private): https://github.com/shivshekhar12/exercise-form-evaluator. Commit + push after each milestone. The repo root is now `DL/` itself.
 - **Data (M2 gate findings, 2026-11-03):**
   - Mendeley set is in `data/raw/Dataset Exercise Quality-wise/<exercise>/<good|bad>/<front|side|diagonal>/subject_NNN_<exercise>_<good|bad>_<view>.mp4`. 1,042 MP4s, 2.9 GB.
@@ -88,7 +88,7 @@ DL/
 │   ├── models.py        # MLP / GRU(LSTM) / transformer with own encoder layer (attention maps)     [done]
 │   ├── train.py         # training loop: config → model → best.pt + metrics.csv                    [done]
 │   ├── plot_curves.py   # train vs val curves → results/<run>/curves.png                         [done]
-│   ├── baselines.py     # majority class + joint-angle rules (thresholds fitted on train)         [done]
+│   ├── baselines.py     # majority, 3D + view-aware 2D angle rules, angle-stats logistic regression [done]
 │   ├── evaluate.py      # loads checkpoint, computes test metrics (run ONCE on test)
 │   └── utils.py         # seed, device, CSV logger                                               [done]
 ├── notebooks/           # analysis + visualizations for the presentation

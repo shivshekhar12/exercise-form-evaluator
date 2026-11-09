@@ -167,7 +167,7 @@ Pick the thresholds on **train** only, then report on val.
 
 **Validate:** `.venv/bin/python -m src.baselines --split val` prints accuracy and F1 per task.
 
-## M8b · Fair form attempts, part 1: better baselines (added 2026-11-09 · build ~1 h · your review ~30 min)
+## M8b · Fair form attempts, part 1: better baselines (added 2026-11-09 · build ~1 h · your review ~30 min) ✅ 2026-11-09 (val form: 2D view-aware rules 0.495 macro-F1, angle-stats logistic regression 0.593 (per exercise 0.53–0.63); no exercise near 0.70. Exercise task: logistic regression 0.819 vs GRU 0.899. Single-view rule rows rest on ~8 val videos each)
 Time-boxed (see Reframe). All in `src/baselines.py`, thresholds and weights fitted on **train** only:
 - **View-aware 2D angle rules.** M8 used 3D angles (MediaPipe's z is its noisiest output) on all views at once. Now:
   2D (x, y) angles, and each rule is fitted and scored **only on the view that can see its fault** (e.g. squat depth
