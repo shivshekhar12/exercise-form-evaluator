@@ -9,7 +9,7 @@ The system takes exercise video, runs a pretrained pose estimator (MediaPipe) to
 
 It compares an MLP, a GRU and a transformer, splits data by subject, and tests generalization to unseen camera views.
 
-Current state of `DL/`: only docs (`CLAUDE.md`, `COURSE_NOTES.md`, `README.md`, `.gitignore`) and lecture PDFs. **No code, no data downloaded, torch not installed.**
+State when this plan was written (2026-11-03): only docs and lecture PDFs, no code or data. For the current state, see the ✅ marks below and "Status" in `CLAUDE.md`.
 The machine is an M2 Max (32 GB) with system Python 3.13. MediaPipe wheels may not support 3.13, so we use Python 3.12.
 
 The first milestone copies this plan to `DL/plan.md` (where the user asked for it). Every milestone ends with a validation command that must pass before moving on.

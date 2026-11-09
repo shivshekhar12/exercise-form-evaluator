@@ -44,10 +44,18 @@ python -m src.viz --video subject_003_squat_good_side   # same, as a full MP4 (p
 # 4. fixed subject-wise train/val/test split -> data/splits.json
 python -m src.data --index data/index.csv --out data/splits.json --seed 0
 
-# 5. unit tests (preprocessing, splits, dataset)
+# 5. unit tests (preprocessing, splits, dataset, models)
 pytest -q
+
+# 6. train one model from a config -> results/<run_name>/ (metrics.csv, best.pt, config.yaml)
+#    configs: {exercise,form}_{mlp,gru,transformer}.yaml; debug.yaml is a 2-epoch smoke test
+python -m src.train --config configs/exercise_gru.yaml
+python -m src.plot_curves results/exercise_gru          # train vs val curves -> results/exercise_gru/curves.png
+
+# 7. non-deep baselines on the validation split -> results/baselines_val.csv
+python -m src.baselines --split val
 ```
-_Training and evaluation commands will be added as those milestones are built._
+_The experiment script (M9) and the one-time test evaluation (M11) will be added when built._
 
 ## Pose estimation
 Keypoints come from **MediaPipe PoseLandmarker** (`pose_landmarker_full`), a pretrained model used as a fixed
