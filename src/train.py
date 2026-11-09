@@ -2,6 +2,9 @@
 
 Usage:
     python -m src.train --config configs/exercise_gru.yaml
+    python -m src.train --config configs/exercise_gru.yaml --seed 1    -> run name gets a suffix: exercise_gru_s1
+
+Optional config field `exercise: squat` keeps only that exercise's videos (used for the squat-only form runs).
 
 Writes to results/<run_name>/:
     config.yaml   copy of the config that produced this run
@@ -11,7 +14,6 @@ Writes to results/<run_name>/:
 Metrics here are per WINDOW (4 s clips). Per-video results come later in evaluate.py.
 """
 import argparse
-import shutil
 import time
 from pathlib import Path
 
@@ -82,18 +84,25 @@ def run_epoch(model, loader, loss_fn, device, optimizer=None, grad_clip=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True)
+    parser.add_argument("--seed", type=int, default=None, help="override the config's seed (adds _s<seed> to the name)")
     args = parser.parse_args()
     with open(args.config) as f:
         cfg = yaml.safe_load(f)
+    if args.seed is not None:
+        cfg["seed"] = args.seed
+        cfg["run_name"] = f"{cfg['run_name']}_s{args.seed}"
 
     set_seed(cfg["seed"])
     device = get_device()
     out = Path("results") / cfg["run_name"]
     out.mkdir(parents=True, exist_ok=True)
-    shutil.copy(args.config, out / "config.yaml")
+    with open(out / "config.yaml", "w") as f:   # the config actually used (after any --seed override)
+        yaml.safe_dump(cfg, f, sort_keys=False)
 
     # data: training windows get augmentation, validation windows never do
     index = load_index()  # without duplicate videos
+    if cfg.get("exercise"):                                   # e.g. squat-only form model
+        index = index[index["exercise"] == cfg["exercise"]]
     splits = load_splits("data/splits.json")
     train_set = KeypointDataset(index, splits["train"], cfg["task"], augment=cfg["augment"], seed=cfg["seed"])
     val_set = KeypointDataset(index, splits["val"], cfg["task"], augment=False)

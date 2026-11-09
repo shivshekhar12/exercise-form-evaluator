@@ -221,7 +221,7 @@ Time-boxed (see Reframe). All in `src/baselines.py`, thresholds and weights fitt
 
 **Validate:** `.venv/bin/python -m src.baselines --split val` prints the new rows next to the M8 rows.
 
-## M9 · Main experiments (build ~30 min · compute ~1–2 h unattended · your review ~30 min)
+## M9 · Main experiments (build ~30 min · compute ~1–2 h unattended · your review ~30 min) ✅ 2026-11-09 (val macro-F1, mean ± std over 3 seeds: exercise GRU 0.931 ± 0.008, transformer 0.916 ± 0.002, MLP 0.910 ± 0.008; Mendeley form pooled 0.581 ± 0.016, squat-only 0.705 ± 0.029 = passes the 0.70 rule narrowly, but best-epoch selection on a ~22-video val set is optimistic; M11 test decides. No extra tuning: the three models are within 2 points and val is 4 people, so tuning would mostly fit val noise)
 - `scripts/run_experiments.sh`:
   - Task A: models {mlp, gru, transformer} × seeds {0, 1, 2} = 9 runs.
   - Mendeley form (contrast only, per the scope decision): pooled GRU × seeds {0, 1, 2} = 3 runs, and squat-only
