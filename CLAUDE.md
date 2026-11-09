@@ -17,7 +17,7 @@ so keep code simple, readable, and close to how the lectures do things.
 6. When a milestone is done, mark it `✅` in `plan.md` with the date and one line on any deviation, then pause so the student can review before the next one.
 
 ## Status
-- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05), M6–M7 done (2026-11-07). Next up: M8 (baselines) in `plan.md`.
+- Project chosen: pose-keypoint exercise recognizer + form evaluator (below). M0–M3 done (2026-11-03), M4–M5 done (2026-11-05), M6–M7 done (2026-11-07), M8 done (2026-11-09). Next up: M9 (main experiments), but first decide how to handle the weak form task (see plan M8 line) in `plan.md`.
 - GitHub (private): https://github.com/shivshekhar12/exercise-form-evaluator. Commit + push after each milestone. The repo root is now `DL/` itself.
 - **Data (M2 gate findings, 2026-11-03):**
   - Mendeley set is in `data/raw/Dataset Exercise Quality-wise/<exercise>/<good|bad>/<front|side|diagonal>/subject_NNN_<exercise>_<good|bad>_<view>.mp4`. 1,042 MP4s, 2.9 GB.
@@ -86,6 +86,7 @@ DL/
 │   ├── models.py        # MLP / GRU(LSTM) / transformer with own encoder layer (attention maps)     [done]
 │   ├── train.py         # training loop: config → model → best.pt + metrics.csv                    [done]
 │   ├── plot_curves.py   # train vs val curves → results/<run>/curves.png                         [done]
+│   ├── baselines.py     # majority class + joint-angle rules (thresholds fitted on train)         [done]
 │   ├── evaluate.py      # loads checkpoint, computes test metrics (run ONCE on test)
 │   └── utils.py         # seed, device, CSV logger                                               [done]
 ├── notebooks/           # analysis + visualizations for the presentation
@@ -126,6 +127,7 @@ python -m src.viz --overlay subject_003_squat_good_side                      # s
 python -m src.viz --video subject_003_squat_good_side                        # full MP4 with skeleton, same folder
 python -m src.train --config configs/exercise_gru.yaml                        # M7: one run → results/exercise_gru/
 python -m src.plot_curves results/exercise_gru                                # train vs val curves PNG
+python -m src.baselines --split val                                           # M8: majority + joint-angle rules
 python -m src.evaluate --run results/<run_name>
 ```
 

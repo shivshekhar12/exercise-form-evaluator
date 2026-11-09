@@ -129,7 +129,7 @@ Feature vector per frame: 33 × 3 = 99 dims (drop visibility at first).
 
 **Validate:** `.venv/bin/python -m src.train --config configs/debug.yaml` finishes, `metrics.csv` has 2 rows, and `best.pt` exists. Then run one real config and check that val metrics beat the majority baseline.
 
-## M8 · Baselines (build ~45 min · your review ~30 min)
+## M8 · Baselines (build ~45 min · your review ~30 min) ✅ 2026-11-09 (each rule is a one-feature threshold fitted on train; exercises with 2 candidate angles let train pick. 3D angles averaged over left/right, 5th/95th percentiles instead of min/max. Rules are told the true exercise. Val form: rules 0.536 acc, majority 0.502; train acc of the rules is only 0.52–0.60)
 `src/baselines.py`:
 - **Majority class.**
 - **Joint-angle rules** (hand-written, not learned):
