@@ -73,6 +73,9 @@ python -m src.ec3d --loso --model all
 # 10. ONE-TIME test evaluation of every M9/M10 run (weights picked on val) -> results/test/
 python -m src.evaluate
 python -m src.baselines --split test
+
+# 11. analysis: every presentation figure -> results/figures/ (~2 min)
+jupyter nbconvert --to notebook --execute --inplace notebooks/analysis.ipynb
 ```
 
 ## Pose estimation
@@ -175,7 +178,7 @@ models trained on the other 3; results are pooled over the 4 folds (`results/ec3
 | GRU | 0.652 ± 0.013 | 0.635 ± 0.017 |
 | MLP | 0.636 ± 0.018 | 0.618 ± 0.021 |
 
-- On Vidit alone (the paper's test person) the transformer reaches 0.867; the paper's own model reports 0.909.
+- On Vidit alone (the paper's test person) the transformer reaches 0.867; the paper's own model reaches 0.894 on the squats (from the authors' released `Results/Ours.csv`; the 90.9% in its abstract covers all 3 exercises).
 - With only 3 training people, the networks reach ~100% training accuracy and partly memorize people; four explicit
   measurements generalize better. (Caveat: the 4 measures were chosen after looking at all 4 people's data.)
 - Feet too wide, not low enough and front bent are recognized well; the main error is correct ↔ knees inward.
@@ -184,6 +187,23 @@ models trained on the other 3; results are pooled over the 4 folds (`results/ec3
 
 **Decision rule, fixed before the main experiments:** form judging counts as working for an exercise only if its mean
 validation macro-F1 over 3 seeds is at least 0.70.
+
+## Analysis (`notebooks/analysis.ipynb` → `results/figures/`)
+- **Overfitting:** the GRU and transformer reach ~100% train accuracy and their val loss rises after epoch 4–18, but val
+  macro-F1 stays flat, so the best-val checkpoint is safe (`learning_curves_exercise.png`).
+- **Attention:** the transformer's last layer focuses on a few "key frames" per window, but they do not consistently
+  line up with the bottom of the rep (correlation with the key joint angle between -0.21 and +0.38, varying by
+  exercise). It recognizes poses more than timing, consistent with the MLP being only ~2 points behind
+  (`attention_per_exercise.png`, `attention_confusions.png`, `attention_stats.csv`).
+- **Mistakes:** 10 of 161 test videos are wrong for the GRU, 7 of them tricep extension ↔ shoulder press, from 3 people.
+  The most confident one is a "bad" bent-over row done almost upright, which looks like a bicep curl (`worst_*.jpg`).
+- **Missing landmarks don't explain errors** (per-video correlation 0.03); the side view does: the far limbs are
+  hidden and guessed (`dropped_vs_error.png`).
+- **EC3D:** per-label accuracy vs the paper, and the confusion matrix (`ec3d_squat.png`).
+- **Mendeley form:** val loss is lowest at epoch 1–5 (memorizing people), single-angle rules fit even the training
+  people at only 0.53–0.60, the model calls 96% of bicep curls "good" (it decides partly by exercise), and the
+  side-view "bad" squat is shallower than the same person's "good" one in only 11 of 17 people
+  (`mendeley_*.png/jpg`).
 
 ## Limitations
 _To be completed. Seen so far:_
@@ -211,7 +231,8 @@ _To be completed. Seen so far:_
 Claude Code (Anthropic) was used throughout. The author reviewed all of it and can explain each part.
 - Planning: project plan (`plan.md`), course notes (`COURSE_NOTES.md`), project instructions (`CLAUDE.md`).
 - Environment setup: `requirements.txt` and the venv.
-- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines), `src/summarize.py`, `scripts/run_experiments.sh` and `scripts/run_ablations.sh` (multi-seed runs and the summary table), `src/ec3d.py` and `src/evaluate.py` (test evaluation, video-level scores, confusion matrices), `tests/test_ec3d.py` (EC3D loading with a restricted unpickler, fault measures, leave-one-person-out evaluation, feedback sentences).
+- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines), `src/summarize.py`, `scripts/run_experiments.sh` and `scripts/run_ablations.sh` (multi-seed runs and the summary table), `src/ec3d.py` and `notebooks/analysis.ipynb` (all analysis figures), `src/evaluate.py` (test evaluation, video-level scores, confusion matrices), `tests/test_ec3d.py` (EC3D loading with a restricted unpickler, fault measures, leave-one-person-out evaluation, feedback sentences).
+- Analysis: reading the figures and writing first-draft interpretations in the notebook, which the author checks against the plots.
 - Data inspection: checking the EC3D pickle's contents with `pickletools` before loading, and verifying what each EC3D label means from measurements.
 - Research: reading the dataset page, two papers and two online resources, and summarizing them for the related-work section and the reframe in `plan.md`.
 - Data checks: inspecting the dataset layout and the skeleton overlays, and choosing the junk-frame thresholds and the 3D torso scale from measurements on the data.

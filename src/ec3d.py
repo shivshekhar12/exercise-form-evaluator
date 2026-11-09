@@ -257,7 +257,7 @@ def loso(reps, model_names, seeds):
     print(summary[["runs", "accuracy_mean", "mean_label_acc_mean", "mean_label_acc_std", "macro_f1_mean",
                    "macro_f1_std"]].round(3).to_string())
     vidit = folds[folds.held_out == "Vidit"].groupby("model", sort=False)["mean_label_acc"].mean()
-    print("\nheld-out Vidit only (the paper's test person; paper: 0.909 mean label accuracy):")
+    print("\nheld-out Vidit only (the paper's test person; paper's squat model: 0.894 mean label accuracy):")
     print(vidit.round(3).to_string())
 
     # confusion matrices summed over the 4 folds and all seeds, and one feedback sentence per rep (seed 0)

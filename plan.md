@@ -28,7 +28,8 @@ Why we changed it. The evidence (val split, per 4 s window; numbers re-run after
   logistic regression, one model per exercise: 0.614 (best: squat 0.660).
 - The dataset itself is noisy (M5b): 67 duplicate videos, 21 groups filed as both good and bad. Even for squat depth,
   the fault the student saw by eye, the side-view "bad" video is shallower than the same person's "good" one in only
-  9 of 17 train/val people.
+  9 of 17 train/val people (M12 regenerated it with the committed notebook: 11 of 17 by the 5th-percentile knee angle;
+  either way far from the 17 of 17 that "bad = shallow" would give).
 - The dataset page never defines "bad form" ("manually reviewed and categorized … execution quality (good or bad)"; no
   fault list, no labeler details, no paper). Published keypoint-exercise papers we read (Bang & Park 2024, Sensors;
   Riccio 2024, arXiv 2411.11548) classify the exercise only, not form, and neither describes a subject-wise split.
@@ -255,7 +256,7 @@ All are config flags (`views`, `train_views`, `eval_views`, `augment`, `features
 - Train with the same models (`input_dim` = number of EC3D joints × 3) and the same `run_epoch` loop:
   **leave-one-person-out**, 4 folds. No hyperparameter tuning on EC3D: reuse the Mendeley Task A settings, so the
   held-out person is a clean test.
-- Report: per-label accuracy and the mean over labels (the paper's metric, 90.9% for its own model), macro-F1, and a
+- Report: per-label accuracy and the mean over labels (the paper's metric; 90.9% in its abstract is over all 3 exercises, its squat-only number on Vidit is 89.4%, from the authors' `Results/Ours.csv`), macro-F1, and a
   5×5 confusion matrix summed over folds. Baselines: majority, and the angle-statistics logistic regression.
 - `feedback(label, angles)`: one sentence per fault, with the measured angle where one fits (depth → deepest knee
   angle; front bent → torso lean; feet too wide → ankle distance / hip width; knees inward → knee distance / ankle
@@ -271,7 +272,7 @@ All are config flags (`views`, `train_views`, `eval_views`, `augment`, `features
 
 **Validate:** `.venv/bin/python -m src.evaluate --runs results/<A_best> results/<B_best>` writes `results/test/` (CSV and PNGs).
 
-## M12 · Analysis + failure cases (build ~1.5 h · your review ~1 h: you must be able to interpret every figure)
+## M12 · Analysis + failure cases (build ~1.5 h · your review ~1 h: you must be able to interpret every figure) ✅ 2026-11-09 (notebook runs top to bottom in ~2 min, 19 files in results/figures/. Deviations: the pre-dedupe shoulder press -> squat example is replaced by the confusions that actually occur on test (tricep <-> shoulder press, 7 of the GRU's 10 wrong videos; shoulder -> squat for the transformer); squat-depth pairs regenerated = 11/17 (was 9/17 from a debug script); the paper's squat-only number is 0.894 (not 0.909, which is all 3 exercises). Findings: attention picks a few key frames but does NOT consistently follow the bottom of the rep (|r| <= 0.38, sign varies); dropped frames don't explain errors (r = 0.03), the side view does; worst mistake = a 'bad' row that looks like a bicep curl; Mendeley form model calls 96% of bicep curls 'good' = decides by exercise)
 `notebooks/analysis.ipynb`:
 - learning curves: train vs val loss and macro-F1 for the best run of each model, with one sentence each diagnosing under/overfitting
 - **attention map slide** (Task A transformer): for a few test windows (one per exercise, plus the shoulder-press ↔ squat confusions), plot
