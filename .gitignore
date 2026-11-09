@@ -23,3 +23,5 @@ results/*_log.txt
 results/overlays/
 # smoke-test run
 results/debug/
+# per-run logs from run_ablations.sh
+results/*.log

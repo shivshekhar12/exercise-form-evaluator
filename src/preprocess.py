@@ -150,3 +150,28 @@ def prepare(keypoints, width, height):
     xyz = fill_missing(keypoints[:, :, :3])                  # (F, 33, 3), visibility dropped
     xyz = normalize(xyz, width, height)                      # (F, 33, 3)
     return xyz.reshape(len(xyz), -1).astype(np.float32)      # (F, 99)
+
+
+# joint angles used as extra input features (M10 "coords+angles" ablation): (a, vertex b, c), left and right
+ANGLE_TRIPLES = [
+    (11, 13, 15), (12, 14, 16),   # elbow:    shoulder-elbow-wrist
+    (23, 11, 13), (24, 12, 14),   # shoulder: hip-shoulder-elbow
+    (11, 23, 25), (12, 24, 26),   # hip:      shoulder-hip-knee
+    (23, 25, 27), (24, 26, 28),   # knee:     hip-knee-ankle
+]
+
+
+def joint_angle(points, a, b, c):
+    """points: (T, 33, 2 or 3). Angle at landmark b between b->a and b->c, in degrees, per frame: (T,)."""
+    u = points[:, a] - points[:, b]                                 # (T, dims)
+    v = points[:, c] - points[:, b]                                 # (T, dims)
+    cos = (u * v).sum(axis=1) / (np.linalg.norm(u, axis=1) * np.linalg.norm(v, axis=1) + 1e-8)
+    return np.degrees(np.arccos(np.clip(cos, -1.0, 1.0)))          # (T,)
+
+
+def angle_features(seq):
+    """(T, 99) normalized keypoints -> (T, 8) joint angles in 3D, divided by 180 so they lie in [0, 1]
+    (about the same scale as the coordinates). Order: left/right elbow, shoulder, hip, knee."""
+    xyz = seq.reshape(len(seq), N_LANDMARKS, 3)                     # (T, 33, 3)
+    angles = [joint_angle(xyz, a, b, c) for a, b, c in ANGLE_TRIPLES]  # 8 x (T,)
+    return (np.stack(angles, axis=1) / 180.0).astype(np.float32)    # (T, 8)

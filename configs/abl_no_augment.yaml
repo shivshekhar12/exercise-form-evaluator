@@ -1,0 +1,16 @@
+run_name: abl_no_augment
+task: exercise          # exercise (7 classes) or form (good/bad)
+seed: 0
+model:
+  name: gru            # or lstm
+  hidden: 128
+  num_layers: 2
+  dropout: 0.3
+augment: false         # M10 ablation: no mirror/jitter/time-stretch
+class_weights: false   # good/bad and exercises are close to balanced (see the class counts the run prints)
+epochs: 30
+batch_size: 64
+lr: 0.001
+weight_decay: 0.0001
+grad_clip: 1.0         # clip_grad_norm_ threshold; used for the RNN, null = off
+# M10: no augmentation

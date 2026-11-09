@@ -10,7 +10,7 @@ views. Task A uses a 7-exercise phone-video dataset. Its good/bad form labels tu
 (they are undefined, and some are duplicated with contradictory labels), so Task B uses EC3D, a squat dataset with
 defined, instructed mistakes. The Mendeley form results are kept as the contrast.
 
-**Status:** data pipeline, models, training loop and first baselines done (milestones M0–M8 in `plan.md`). Final results not yet.
+**Status:** data pipeline, models, training, baselines, main experiments and ablations done (milestones M0–M10 in `plan.md`). EC3D squat checker and test-set results not yet.
 
 ## Data
 - **Mendeley Data: "A Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels"**, v2, CC BY 4.0. https://data.mendeley.com/datasets/kgbb3yn47p/2
@@ -60,8 +60,13 @@ python -m src.plot_curves results/exercise_gru          # train vs val curves ->
 
 # 7. non-deep baselines on the validation split -> results/baselines_val.csv
 python -m src.baselines --split val
+
+# 8. main experiments (M9, 15 runs) and ablations (M10, 27 runs), 3 seeds each, then the mean ± std table
+bash scripts/run_experiments.sh                      # ~45 min on an M2 Max
+bash scripts/run_ablations.sh                        # ~75 min
+python -m src.summarize                              # -> results/summary.csv (+ summary_runs.csv per run)
 ```
-_The experiment script (M9) and the one-time test evaluation (M11) will be added when built._
+_The one-time test evaluation (M11) will be added when built._
 
 ## Pose estimation
 Keypoints come from **MediaPipe PoseLandmarker** (`pose_landmarker_full`), a pretrained model used as a fixed
@@ -85,10 +90,34 @@ Each window takes its video's label.
 
 ## Results
 _Final numbers come from the test split, evaluated once (M11). Until then, validation results only (per 4 s window):_
-- Task A (exercise, 7 classes): GRU 0.922 macro-F1; angle-statistics logistic regression 0.826; always guessing the majority class 0.036 (accuracy 0.146).
-- Task B (good/bad form): GRU (all exercises pooled) 0.579; joint-angle rules 0.541–0.544; logistic regression, one model per exercise, 0.614 (best exercise: squat, 0.660); majority 0.336 (accuracy 0.506).
+Mean ± std over 3 seeds (`results/summary.csv`):
 
-Reproduce: `python -m src.train --config configs/exercise_gru.yaml`, `python -m src.train --config configs/form_gru.yaml`, `python -m src.baselines --split val`.
+| Experiment | Val macro-F1 |
+|---|---|
+| **Task A, exercise (7 classes)** | |
+| GRU | **0.931 ± 0.008** |
+| Transformer | 0.916 ± 0.002 |
+| MLP (ignores frame order) | 0.910 ± 0.008 |
+| Angle statistics + logistic regression (1 run) | 0.826 |
+| Majority class | 0.036 |
+| **Mendeley good/bad form (the contrast)** | |
+| GRU, all exercises pooled | 0.581 ± 0.016 |
+| GRU, squat only | 0.705 ± 0.029 |
+| Joint-angle rules / logistic regression per exercise | 0.54 / 0.614 |
+
+Ablations (Task A, GRU). Cross-view runs are compared with a model trained on all views and validated on the same view:
+
+| Validated on | Trained on all 3 views | Trained on the other 2 views |
+|---|---|---|
+| front | 0.949 ± 0.019 | 0.923 ± 0.014 |
+| diagonal | 0.933 ± 0.008 | 0.902 ± 0.011 |
+| side | 0.917 ± 0.006 | **0.547 ± 0.066** |
+
+- Front and diagonal transfer to each other; the side view does not (the side silhouette is not covered by the other two).
+- Training on the side view only: 0.827, vs 0.917 on the side view when trained on all views. More views help.
+- No augmentation: 0.925 (vs 0.931, within noise). Coordinates + 8 joint angles: 0.906 (no gain).
+
+Reproduce: steps 7 and 8 above.
 
 **Decision rule, fixed before the main experiments:** form judging counts as working for an exercise only if its mean
 validation macro-F1 over 3 seeds is at least 0.70.
@@ -118,7 +147,7 @@ _To be completed. Seen so far:_
 Claude Code (Anthropic) was used throughout. The author reviewed all of it and can explain each part.
 - Planning: project plan (`plan.md`), course notes (`COURSE_NOTES.md`), project instructions (`CLAUDE.md`).
 - Environment setup: `requirements.txt` and the venv.
-- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines).
+- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines), `src/summarize.py`, `scripts/run_experiments.sh` and `scripts/run_ablations.sh` (multi-seed runs and the summary table).
 - Research: reading the dataset page, two papers and two online resources, and summarizing them for the related-work section and the reframe in `plan.md`.
 - Data checks: inspecting the dataset layout and the skeleton overlays, and choosing the junk-frame thresholds and the 3D torso scale from measurements on the data.
 

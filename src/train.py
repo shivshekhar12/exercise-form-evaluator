@@ -4,7 +4,11 @@ Usage:
     python -m src.train --config configs/exercise_gru.yaml
     python -m src.train --config configs/exercise_gru.yaml --seed 1    -> run name gets a suffix: exercise_gru_s1
 
-Optional config field `exercise: squat` keeps only that exercise's videos (used for the squat-only form runs).
+Optional config fields:
+    exercise: squat                 keep only that exercise's videos (squat-only form runs)
+    views: [side]                   use only these camera views, for training AND validation
+    train_views / eval_views        cross-view test: e.g. train on [front, diagonal], validate on [side]
+    features: coords+angles         add 8 joint angles per frame to the 99 coordinates (M10 ablation)
 
 Writes to results/<run_name>/:
     config.yaml   copy of the config that produced this run
@@ -25,7 +29,7 @@ from sklearn.metrics import f1_score
 from torch import nn
 from torch.utils.data import DataLoader
 
-from src.data import KeypointDataset, load_index, load_splits
+from src.data import VIEWS, KeypointDataset, load_index, load_splits
 from src.models import MLP, GRUClassifier, TransformerClassifier, count_parameters
 from src.utils import CSVLogger, get_device, set_seed
 
@@ -104,8 +108,13 @@ def main():
     if cfg.get("exercise"):                                   # e.g. squat-only form model
         index = index[index["exercise"] == cfg["exercise"]]
     splits = load_splits("data/splits.json")
-    train_set = KeypointDataset(index, splits["train"], cfg["task"], augment=cfg["augment"], seed=cfg["seed"])
-    val_set = KeypointDataset(index, splits["val"], cfg["task"], augment=False)
+    views = cfg.get("views", VIEWS)
+    train_views = cfg.get("train_views", views)
+    eval_views = cfg.get("eval_views", views)
+    features = cfg.get("features", "coords")
+    train_set = KeypointDataset(index, splits["train"], cfg["task"], views=train_views, augment=cfg["augment"],
+                                seed=cfg["seed"], features=features)
+    val_set = KeypointDataset(index, splits["val"], cfg["task"], views=eval_views, augment=False, features=features)
     # num_workers=0: the dataset's augmentation uses its own seeded RNG, and worker processes
     # would each get a copy of it (repeating the same "random" augmentations)
     generator = torch.Generator().manual_seed(cfg["seed"])  # fixes the shuffle order
@@ -113,11 +122,12 @@ def main():
     val_loader = DataLoader(val_set, batch_size=256, shuffle=False)
 
     num_classes = train_set.n_classes
-    model = build_model(cfg, input_dim=99, num_classes=num_classes).to(device)
+    model = build_model(cfg, input_dim=train_set.n_features, num_classes=num_classes).to(device)
 
     train_labels = np.array([train_set.video_labels[v] for v, _ in train_set.samples])  # one per window
     val_labels = np.array([val_set.video_labels[v] for v, _ in val_set.samples])
     majority = np.bincount(val_labels).max() / len(val_labels)
+    print(f"train views {train_views} -> val views {eval_views} | features {features} ({train_set.n_features})")
     print(f"run {cfg['run_name']} | task {cfg['task']} | model {cfg['model']['name']} "
           f"({count_parameters(model):,} params) | device {device}")
     print(f"windows: train {len(train_set)}, val {len(val_set)} | train windows per class "

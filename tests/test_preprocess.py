@@ -96,3 +96,16 @@ def test_prepare_shape_and_no_nans():
     out = prepare(kp, width=540, height=960)
     assert out.shape == (40, 99)
     assert not np.isnan(out).any()
+
+
+def test_angle_features_straight_arm_and_mirror():
+    from src.preprocess import angle_features, mirror
+    rng = np.random.default_rng(0)
+    seq = rng.normal(size=(5, 33, 3)).astype(np.float32)
+    seq[:, 11] = [0, 0, 0]; seq[:, 13] = [1, 0, 0]; seq[:, 15] = [2, 0, 0]   # left arm perfectly straight
+    feats = angle_features(seq.reshape(5, 99))
+    assert feats.shape == (5, 8)
+    assert np.allclose(feats[:, 0], 1.0, atol=1e-4)                          # 180 deg / 180 = 1
+    mirrored = angle_features(mirror(seq.reshape(5, 99)))
+    assert np.allclose(mirrored[:, 0::2], feats[:, 1::2], atol=1e-4)         # left <-> right swap
+    assert np.allclose(mirrored[:, 1::2], feats[:, 0::2], atol=1e-4)

@@ -15,7 +15,7 @@ import pandas as pd
 import torch
 from torch.utils.data import Dataset
 
-from src.preprocess import WINDOW_STRIDE, WINDOW_T, mirror, prepare, resample, window_starts
+from src.preprocess import WINDOW_STRIDE, WINDOW_T, angle_features, mirror, prepare, resample, window_starts
 
 EXERCISES = ["abs", "back", "bicep_curl", "push_up", "shoulder", "squat", "tricep"]  # class index = position
 FORM_LABELS = ["good", "bad"]                                                       # good = 0, bad = 1
@@ -80,9 +80,12 @@ class KeypointDataset(Dataset):
     """
 
     def __init__(self, index, subjects, task, views=VIEWS, augment=False, T=WINDOW_T,
-                 stride=WINDOW_STRIDE, keypoints_dir="data/keypoints", seed=0):
+                 stride=WINDOW_STRIDE, keypoints_dir="data/keypoints", seed=0, features="coords"):
         assert task in ("exercise", "form")
+        assert features in ("coords", "coords+angles")
         self.task = task
+        self.features = features
+        self.n_features = 99 if features == "coords" else 99 + 8   # input size D for the model
         self.augment = augment
         self.T = T
         self.rng = np.random.default_rng(seed)  # augmentation randomness, fixed so runs are reproducible
@@ -131,8 +134,11 @@ class KeypointDataset(Dataset):
             if self.rng.random() < MIRROR_PROB:
                 window = mirror(window)                          # swap left <-> right
             window = window + self.rng.normal(0, JITTER_STD, size=window.shape)  # small noise
+        if self.features == "coords+angles":
+            # angles are computed AFTER augmentation, so a mirrored window gets mirrored angles
+            window = np.concatenate([window, angle_features(window)], axis=1)  # (T, 99) -> (T, 107)
 
-        x = torch.tensor(window, dtype=torch.float32)            # (T, 99)
+        x = torch.tensor(window, dtype=torch.float32)            # (T, D), D = 99 or 107
         y = torch.tensor(self.video_labels[v], dtype=torch.long)  # () class index
         return x, y
 

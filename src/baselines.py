@@ -31,6 +31,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from src.data import EXERCISES, KeypointDataset, load_index, load_splits
+from src.preprocess import joint_angle
 
 # MediaPipe landmark indices: (left, right)
 SHOULDER, ELBOW, WRIST = (11, 12), (13, 14), (15, 16)
@@ -67,14 +68,6 @@ RULES_2D = {
 }
 
 STATS = ["mean", "low", "high", "range", "std", "speed"]  # the 6 statistics the logistic regression uses
-
-
-def joint_angle(points, a, b, c):
-    """points: (T, 33, 2 or 3). Angle at landmark b between b->a and b->c, in degrees, per frame: (T,)."""
-    u = points[:, a] - points[:, b]                                 # (T, dims)
-    v = points[:, c] - points[:, b]                                 # (T, dims)
-    cos = (u * v).sum(axis=1) / (np.linalg.norm(u, axis=1) * np.linalg.norm(v, axis=1) + 1e-8)
-    return np.degrees(np.arccos(np.clip(cos, -1.0, 1.0)))          # (T,)
 
 
 def torso_tilt(points):

@@ -233,7 +233,7 @@ Time-boxed (see Reframe). All in `src/baselines.py`, thresholds and weights fitt
 **Validate:** `bash scripts/run_experiments.sh && .venv/bin/python -m src.summarize` produces a summary table with 15 runs
 (5 rows: 3 exercise models, pooled form, squat form).
 
-## M10 · Ablations (build ~30 min · compute ~1 h unattended · your review ~30 min)
+## M10 · Ablations (build ~30 min · compute ~1 h unattended · your review ~30 min) ✅ 2026-11-09 (`scripts/run_ablations.sh`, 27 runs, GRU, Task A only, 3 seeds; val macro-F1. Best-guess decisions while the student was away: Task B pooled skipped (form now lives in EC3D); 8 joint angles (L/R elbow, shoulder, hip, knee = the baseline joints, 107 dims) instead of 12; each cross-view run is paired with an all-views run validated on the same view, so both sit the same exam. Results: **cross-view: front 0.923 vs 0.949 with all views, diagonal 0.902 vs 0.933, side 0.547 ± 0.066 vs 0.917**, so front + diagonal carry over to each other but not to the side view; side-only training 0.827 vs 0.917 for the side view when trained on all views; no augmentation 0.925 vs 0.931 (within noise); + angles 0.906 vs 0.931 (no gain, slightly worse))
 Reported for Task A (Task B pooled shown alongside, but not the focus):
 - views: all vs side only
 - **cross-view:** train on 2 views, test on the held-out view, still on held-out subjects
