@@ -1,0 +1,15 @@
+run_name: form_gru
+task: form          # exercise (7 classes) or form (good/bad)
+seed: 0
+model:
+  name: gru            # or lstm
+  hidden: 128
+  num_layers: 2
+  dropout: 0.3
+augment: true          # mirror + jitter + time-stretch on training windows
+class_weights: false   # good/bad and exercises are close to balanced (see the class counts the run prints)
+epochs: 30
+batch_size: 64
+lr: 0.001
+weight_decay: 0.0001
+grad_clip: 1.0         # clip_grad_norm_ threshold; used for the RNN, null = off

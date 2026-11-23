@@ -4,6 +4,8 @@ Usage:
     python -m src.evaluate                                  # every M9 + M10 run: results/*_s<seed>/
     python -m src.evaluate --runs results/exercise_gru_s0 results/form_gru_squat_s0
     python -m src.evaluate --split val --runs results/exercise_gru_s0   # sanity check: must match train.py's best val F1
+    python -m src.evaluate --runs results/exercise_cnn_s0 results/exercise_cnn_s1 results/exercise_cnn_s2 \
+        --out results/test_cnn                              # M13b: the CNN, added after M11, its own folder
 
 Each run is evaluated with its own best.pt (picked on VAL in train.py) and its own config: the same task,
 exercise filter, evaluation views and input features it was validated with, but on the 4 test people.
@@ -35,7 +37,7 @@ from src.train import build_model
 from src.utils import get_device
 
 OUT_DIR = Path("results/test")
-M9_EXPERIMENTS = ["exercise_mlp", "exercise_gru", "exercise_transformer", "form_gru", "form_gru_squat"]
+M9_EXPERIMENTS = ["exercise_mlp", "exercise_gru", "exercise_transformer", "exercise_cnn", "form_gru", "form_gru_squat"]
 
 
 def predict(run, index, test_subjects, device):
@@ -92,9 +94,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", nargs="+", default=None, help="run folders (default: every results/*_s<seed>)")
     parser.add_argument("--split", default="test", choices=["test", "val"], help="val = check the code only")
+    parser.add_argument("--out", default=None, help="output folder (default results/test, or results/val_check)")
     args = parser.parse_args()
     runs = [Path(r) for r in args.runs] if args.runs else sorted(Path("results").glob("*_s[0-9]"))
     out_dir = OUT_DIR if args.split == "test" else Path("results/val_check")
+    if args.out:
+        out_dir = Path(args.out)   # e.g. results/test_cnn, so the M11 results in results/test are not overwritten
     out_dir.mkdir(parents=True, exist_ok=True)
     device = get_device()
     index = load_index()                                     # without duplicate videos

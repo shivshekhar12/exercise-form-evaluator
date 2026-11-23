@@ -1,0 +1,2 @@
+experiment,task,model,runs,window_f1_mean,window_f1_std,window_acc_mean,video_f1_mean,video_f1_std,video_acc_mean
+exercise_cnn,exercise,cnn,3,0.9408292716279273,0.006877226150473774,0.9367665090208442,0.9542819934437894,0.0034007123842701424,0.9544513457556936

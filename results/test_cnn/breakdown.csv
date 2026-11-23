@@ -1,0 +1,11 @@
+experiment,by,value,videos,video_acc
+exercise_cnn,view,diagonal,55,0.9696969696969697
+exercise_cnn,view,front,56,0.9702380952380952
+exercise_cnn,view,side,50,0.9199999999999999
+exercise_cnn,exercise,abs,24,0.9583333333333334
+exercise_cnn,exercise,back,23,0.927536231884058
+exercise_cnn,exercise,bicep_curl,24,1.0
+exercise_cnn,exercise,push_up,22,1.0
+exercise_cnn,exercise,shoulder,22,0.9696969696969697
+exercise_cnn,exercise,squat,22,1.0
+exercise_cnn,exercise,tricep,24,0.8333333333333334

@@ -1,4 +1,4 @@
-"""Sanity tests for the three models. They use random tensors, so they need no data and run on the CPU.
+"""Sanity tests for the four models. They use random tensors, so they need no data and run on the CPU.
 
 The overfit test is the standard "can this pipeline learn at all" check: with dropout off, a model
 should memorize 16 samples. If it cannot, there is a bug (wrong shapes, a missing optimizer step, ...).
@@ -7,7 +7,7 @@ import pytest
 import torch
 from torch import nn
 
-from src.models import MLP, GRUClassifier, TransformerClassifier
+from src.models import MLP, GRUClassifier, TCNClassifier, TransformerClassifier
 
 B, T, D, C = 8, 60, 99, 7
 
@@ -17,6 +17,7 @@ MODELS = {
     "gru": lambda p: GRUClassifier(D, C, dropout=p, cell="gru"),
     "lstm": lambda p: GRUClassifier(D, C, dropout=p, cell="lstm"),
     "transformer": lambda p: TransformerClassifier(D, C, dropout=p),
+    "cnn": lambda p: TCNClassifier(D, C, dropout=p),
 }
 
 

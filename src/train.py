@@ -30,12 +30,12 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from src.data import VIEWS, KeypointDataset, load_index, load_splits
-from src.models import MLP, GRUClassifier, TransformerClassifier, count_parameters
+from src.models import MLP, GRUClassifier, TCNClassifier, TransformerClassifier, count_parameters
 from src.utils import CSVLogger, get_device, set_seed
 
 
 def build_model(cfg, input_dim, num_classes):
-    """cfg["model"] = {"name": "mlp" | "gru" | "lstm" | "transformer", plus that model's sizes}."""
+    """cfg["model"] = {"name": "mlp" | "gru" | "lstm" | "transformer" | "cnn", plus that model's sizes}."""
     m = dict(cfg["model"])
     name = m.pop("name")
     if name == "mlp":
@@ -44,6 +44,8 @@ def build_model(cfg, input_dim, num_classes):
         return GRUClassifier(input_dim, num_classes, cell=name, **m)
     if name == "transformer":
         return TransformerClassifier(input_dim, num_classes, **m)
+    if name == "cnn":
+        return TCNClassifier(input_dim, num_classes, **m)
     raise ValueError(f"unknown model {name}")
 
 

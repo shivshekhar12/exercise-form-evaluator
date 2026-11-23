@@ -25,3 +25,10 @@ results/overlays/
 results/debug/
 # per-run logs from run_ablations.sh
 results/*.log
+
+/data/Qcom_data_set/
+/data/qevd_*/
+/fit3d_preprocessed_data.pkl
+
+# PowerPoint lock files
+~$*

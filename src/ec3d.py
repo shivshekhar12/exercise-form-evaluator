@@ -164,17 +164,19 @@ class RepDataset(Dataset):
         return x, torch.tensor(self.y[i], dtype=torch.long)
 
 
-def train_fold(model_name, train_reps, test_reps, seed, device):
-    """Train on 3 people, predict the 4th. No validation person: the LAST epoch's model is used, so the
-    held-out person is never used to pick anything. Returns test predictions (one per rep)."""
+def load_config(model_name):
     with open(f"configs/exercise_{model_name}.yaml") as f:
-        cfg = yaml.safe_load(f)                              # Task A settings, unchanged
+        return yaml.safe_load(f)                             # Task A settings, unchanged
+
+
+def fit_model(model_name, train_reps, seed, device):
+    """Train one model on the given reps for EPOCHS epochs. No validation person: the LAST epoch's model is used,
+    so nothing is picked with held-out data. Returns (trained model in eval mode, train accuracy of the last epoch)."""
+    cfg = load_config(model_name)
     set_seed(seed)
     train_set = RepDataset(train_reps, augment=cfg["augment"], seed=seed)
-    test_set = RepDataset(test_reps)
     generator = torch.Generator().manual_seed(seed)
     train_loader = DataLoader(train_set, batch_size=BATCH_SIZE, shuffle=True, generator=generator)
-    test_loader = DataLoader(test_set, batch_size=256, shuffle=False)
 
     model = build_model(cfg, input_dim=len(JOINTS) * 3, num_classes=len(CLASSES)).to(device)
     loss_fn = nn.CrossEntropyLoss()                          # 5 labels, roughly balanced (see --report)
@@ -183,11 +185,38 @@ def train_fold(model_name, train_reps, test_reps, seed, device):
     for _ in range(EPOCHS):
         train_m = run_epoch(model, train_loader, loss_fn, device, optimizer, cfg["grad_clip"])
         scheduler.step()
-
     model.eval()
+    return model, train_m["acc"]
+
+
+def predict_logits(model, reps, device):
+    """(n_reps, 5) raw scores, one row per rep. model must already be in eval mode."""
+    loader = DataLoader(RepDataset(reps), batch_size=256, shuffle=False)
     with torch.no_grad():
-        logits = torch.cat([model(x.to(device)).cpu() for x, _ in test_loader])  # (n_test, 5)
-    return logits.argmax(dim=1).numpy(), train_m["acc"]
+        return torch.cat([model(x.to(device)).cpu() for x, _ in loader])
+
+
+def load_or_fit(model_name, train_reps, tag, seed=0, device=None):
+    """The model for the demo: loads results/ec3d/checkpoints/<model>_<tag>.pt if it exists, else trains it
+    (about a minute) and saves it, so the second run starts at once. tag = 'all' or 'minus_<person>'."""
+    device = device or get_device()
+    path = OUT_DIR / "checkpoints" / f"{model_name}_{tag}.pt"
+    if path.exists():
+        model = build_model(load_config(model_name), input_dim=len(JOINTS) * 3, num_classes=len(CLASSES))
+        model.load_state_dict(torch.load(path, map_location="cpu"))
+        return model.to(device).eval()
+    print(f"training {model_name} on {len(train_reps)} reps ({tag}); saved afterwards to {path}")
+    model, _ = fit_model(model_name, train_reps, seed, device)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(model.state_dict(), path)
+    return model
+
+
+def train_fold(model_name, train_reps, test_reps, seed, device):
+    """Train on 3 people, predict the 4th. Returns test predictions (one per rep) and the last train accuracy."""
+    model, train_acc = fit_model(model_name, train_reps, seed, device)
+    logits = predict_logits(model, test_reps, device)        # (n_test, 5)
+    return logits.argmax(dim=1).numpy(), train_acc
 
 
 def scores(y_true, y_pred):

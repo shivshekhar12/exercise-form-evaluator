@@ -1,0 +1,18 @@
+run_name: form_transformer_squat
+task: form          # good/bad, squat videos only
+exercise: squat
+seed: 0
+model:
+  name: transformer
+  d_model: 64
+  num_heads: 4
+  num_layers: 2
+  ff_dim: 128
+  dropout: 0.1
+augment: true          # mirror + jitter + time-stretch on training windows
+class_weights: false   # good/bad and exercises are close to balanced (see the class counts the run prints)
+epochs: 30
+batch_size: 64
+lr: 0.001
+weight_decay: 0.0001
+grad_clip: null         # clip_grad_norm_ threshold; used for the RNN, null = off
