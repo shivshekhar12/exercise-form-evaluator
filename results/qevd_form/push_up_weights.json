@@ -1,0 +1,51 @@
+{
+  "shallow": {
+    "2d_elbow_mean": 1.45,
+    "3d_elbow_mean": -1.15,
+    "shoulder_sway": -1.15,
+    "3d_knee_speed": -1.08,
+    "3d_hip_speed": 0.91
+  },
+  "too_deep": {
+    "3d_hip_mean": -1.93,
+    "3d_bodyline_mean": 1.34,
+    "3d_knee_mean": 1.3,
+    "3d_hip_speed": -1.19,
+    "hand_width": 0.98
+  },
+  "hands_too_wide": {
+    "2d_bodyline_mean": -1.07,
+    "2d_hip_mean": 0.82,
+    "hand_width": 0.82,
+    "3d_bodyline_std": 0.8,
+    "2d_bodyline_std": -0.76
+  },
+  "hands_too_narrow": {
+    "hand_width": -3.81,
+    "3d_shoulder_mean": 1.92,
+    "3d_bodyline_mean": -1.48,
+    "3d_hip_high": 1.32,
+    "3d_knee_speed": 1.29
+  },
+  "hips": {
+    "3d_hip_mean": 0.99,
+    "3d_knee_mean": -0.92,
+    "2d_shoulder_speed": 0.85,
+    "2d_shoulder_std": -0.74,
+    "3d_bodyline_mean": -0.74
+  },
+  "side_to_side": {
+    "shoulder_sway": 3.85,
+    "hand_width_high": -2.6,
+    "2d_elbow_mean": 1.68,
+    "hand_width": 1.53,
+    "3d_knee_low": 1.44
+  },
+  "any_fault": {
+    "3d_hip_speed": -1.78,
+    "3d_knee_speed": 1.71,
+    "3d_bodyline_mean": 0.87,
+    "3d_elbow_mean": 0.81,
+    "shoulder_sway": 0.72
+  }
+}

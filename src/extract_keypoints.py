@@ -2,6 +2,7 @@
 
 Usage:
     python -m src.extract_keypoints --index data/index.csv --out data/keypoints [--limit N]
+    python -m src.extract_keypoints --index data/qevd_index.csv --out data/qevd_keypoints --every 2 --workers 6   # Qualcomm (M17)
 
 For each video we save:
     <out>/<video_id>.npy   float32 array (F, 33, 4): x, y, z, visibility per landmark per frame.
@@ -14,6 +15,7 @@ so we run it once; already-finished videos are skipped, so the script can be sto
 """
 import argparse
 import json
+from multiprocessing import Pool
 from pathlib import Path
 
 import cv2
@@ -36,8 +38,10 @@ def make_landmarker():
     return vision.PoseLandmarker.create_from_options(options)
 
 
-def extract_video(path):
-    """Returns keypoints (F, 33, 4), fps, and the number of frames with no person found."""
+def extract_video(path, every=1):
+    """Returns keypoints (F, 33, 4), fps, and the number of frames with no person found.
+    every=2 keeps every 2nd frame (Qualcomm is 30 fps; every 2nd frame = 15 fps, the Mendeley rate); the fps returned is
+    the rate of the KEPT frames."""
     cap = cv2.VideoCapture(str(path))
     fps = cap.get(cv2.CAP_PROP_FPS)
     frames = []
@@ -49,6 +53,9 @@ def extract_video(path):
             ok, frame_bgr = cap.read()
             if not ok:
                 break
+            if i % every != 0:          # skip this frame
+                i += 1
+                continue
             frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)  # OpenCV reads BGR, MediaPipe wants RGB
             image = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame_rgb)
             timestamp_ms = int(i * 1000 / fps)
@@ -64,7 +71,7 @@ def extract_video(path):
             frames.append(keypoints)
             i += 1
     cap.release()
-    return np.stack(frames), fps, n_missing  # (F, 33, 4)
+    return np.stack(frames), fps / every, n_missing  # (F, 33, 4)
 
 
 def report(index_path, out_dir):
@@ -93,6 +100,8 @@ def main():
     parser.add_argument("--index", default="data/index.csv")
     parser.add_argument("--out", default="data/keypoints")
     parser.add_argument("--limit", type=int, default=None, help="only process the first N videos (smoke test)")
+    parser.add_argument("--every", type=int, default=1, help="keep every Nth frame (2 for Qualcomm's 30 fps)")
+    parser.add_argument("--workers", type=int, default=1, help="videos processed in parallel")
     parser.add_argument("--report", action="store_true", help="print dropped-frame %% per view/exercise and exit")
     args = parser.parse_args()
 
@@ -106,23 +115,33 @@ def main():
     if args.limit is not None:
         index = index.head(args.limit)
 
-    for row in tqdm(index.itertuples(), total=len(index)):
-        npy_path = out_dir / f"{row.video_id}.npy"
-        json_path = out_dir / f"{row.video_id}.json"
-        if npy_path.exists() and json_path.exists():
-            continue  # already done
+    todo = [(row.video_id, row.path) for row in index.itertuples()
+            if not ((out_dir / f"{row.video_id}.npy").exists() and (out_dir / f"{row.video_id}.json").exists())]
+    print(f"{len(index) - len(todo)} already done, {len(todo)} to go")
+    jobs = [(video_id, path, str(out_dir), args.every) for video_id, path in todo]
+    if args.workers == 1:
+        for job in tqdm(jobs):
+            extract_and_save(job)
+    else:
+        with Pool(args.workers) as pool:   # each process runs its own MediaPipe on different videos
+            for _ in tqdm(pool.imap_unordered(extract_and_save, jobs), total=len(jobs)):
+                pass
 
-        keypoints, fps, n_missing = extract_video(row.path)
-        np.save(npy_path, keypoints)
-        info = {
-            "video_id": row.video_id,
-            "fps": fps,
-            "n_frames": len(keypoints),
-            "n_missing": n_missing,
-            "missing_frac": round(n_missing / max(len(keypoints), 1), 4),
-        }
-        with open(json_path, "w") as f:
-            json.dump(info, f, indent=2)
+
+def extract_and_save(job):
+    """job = (video_id, path, out_dir, every). Writes <out>/<video_id>.npy and .json (one video)."""
+    video_id, path, out_dir, every = job
+    keypoints, fps, n_missing = extract_video(path, every)
+    np.save(Path(out_dir) / f"{video_id}.npy", keypoints)
+    info = {
+        "video_id": video_id,
+        "fps": fps,
+        "n_frames": len(keypoints),
+        "n_missing": n_missing,
+        "missing_frac": round(n_missing / max(len(keypoints), 1), 4),
+    }
+    with open(Path(out_dir) / f"{video_id}.json", "w") as f:
+        json.dump(info, f, indent=2)
 
 
 if __name__ == "__main__":

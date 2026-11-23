@@ -1,0 +1,8 @@
+detector,model,positives,clips,auroc,macro_f1,fault_recall,false_alarm,majority_macro_f1
+shallow,random forest,41,200,0.871,0.729,0.585,0.119,0.443
+too_deep,random forest,43,200,0.907,0.831,0.791,0.096,0.44
+feet_too_narrow,random forest,49,200,0.981,0.904,0.939,0.079,0.43
+feet_too_wide,SVM (RBF),52,200,0.831,0.704,0.423,0.061,0.425
+back_not_straight,random forest,40,200,0.934,0.803,0.6,0.044,0.444
+any_fault,random forest,167,200,0.917,0.811,0.904,0.212,0.455
+any_fault,combined detectors,167,200,0.707,0.651,0.778,0.364,
