@@ -1,0 +1,17 @@
+{
+  "correct": {
+    "clip": "qevd_00289606",
+    "tags": "90 degrees; no obvious issue; shoulder-width",
+    "feet_width": 1.71
+  },
+  "feet_too_narrow": {
+    "clip": "qevd_00284617",
+    "tags": "90 degrees; narrow; no obvious issue",
+    "feet_width": 0.38
+  },
+  "feet_too_wide": {
+    "clip": "qevd_00296859",
+    "tags": "90 degrees; plie; wide",
+    "feet_width": 3.04
+  }
+}

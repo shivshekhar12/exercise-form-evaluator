@@ -1,15 +1,22 @@
-// Builds presentation/project_numbers.pptx (3 slides: exercise recognition, form check, demo).
-// Every number is copied from a committed results file:
-//   slide 1: results/test_cnn/summary.csv, results/test/ (M11), results/baselines_test.csv
-//   slide 2: results/qevd_form/{push_up,squat}_test.csv; 0.62 = results/classical_form/push_up_summary.csv (logistic regression)
-//   slide 3: fps + 52/52 = python demo/exercise_demo.py --no-display --video "data/raw/Dataset Exercise Quality-wise/squat/good/diagonal/subject_005_squat_good_diagonal.mp4"
-//            (speed varies per run: 54.2 and 55.5 fps seen); 28/31 = EC3D logreg on held-out Vidit (plan.md M16a, python -m src.ec3d)
+// Builds presentation/project_numbers.pptx: 3 slides (~1 minute each): exercise recognition, form check, live demo.
+// Images: python presentation/make_images.py -> presentation/images/ (run first).
+// Every number comes from a committed results file or command:
+//   slide 1: results/test_cnn/summary.csv (CNN), results/test/ (M11: GRU, transformer, MLP, cross-view 0.52 / 0.90),
+//            results/baselines_test.csv (logistic regression 0.877); parameter counts = src.models.count_parameters,
+//            printed by python -m src.train at the start of every run (CNN 115,015, GRU 187,911, transformer 73,799, MLP 42,887)
+//   slide 2: results/qevd_form/{push_up,squat}_test.csv; 0.62 = results/classical_form/push_up_summary.csv;
+//            944 groups / 0.0% = python -m src.qevd_people; feet widths = presentation/images/captions.json
+//   slide 3: 52/52 + fps = python demo/exercise_demo.py --no-display --video ".../subject_005_squat_good_diagonal.mp4"
+//            (54-56 fps across runs); 93-100% = python demo/form_demo.py --qevd-check 40;
+//            14/28 = python demo/form_demo.py --no-display --exercise squat --video ".../subject_003_squat_bad_front.mp4"
 // Needs Node + pptxgenjs 3.12 (npm install pptxgenjs@3.12.0) and APPLY_THEME = path to the pptx skill's apply_theme.js.
 // Run: APPLY_THEME=/path/to/apply_theme.js node presentation/build_deck.js presentation/project_numbers.pptx
+const path = require("path");
 const pptxgen = require("pptxgenjs");
 const { applyTheme } = require(process.env.APPLY_THEME);
 
 const OUT = process.argv[2] || "project_numbers.pptx";
+const IMG = path.join(__dirname, "images");
 
 const THEME = {
   name: "Form Evaluator",
@@ -26,78 +33,134 @@ const HEX = THEME.colors;
 const pres = new pptxgen();
 pres.layout = "LAYOUT_16x9"; // 10 x 5.625 in
 pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
-pres.title = "Exercise form evaluator: the numbers";
+pres.title = "Exercise recognition and form check from pose keypoints";
 const C = pres.SchemeColor;
 
 // ---------- layouts ----------
-const titleBox = { x: 0.5, y: 0.3, w: 9.0, h: 0.6 };
-const msgBox = { x: 0.5, y: 0.88, w: 9.0, h: 0.45 };
+const titleBox = { x: 0.4, y: 0.25, w: 9.2, h: 0.55 };
+const msgBox = { x: 0.4, y: 0.8, w: 9.2, h: 0.4 };
+const FOOTER = "CS 462 · Exercise recognition + form check";
 pres.defineSlideMaster({
   title: "CONTENT",
   background: { color: C.background1 },
   objects: [
-    { placeholder: { options: { name: "title", type: "title", ...titleBox, fontSize: 32, bold: true, color: C.text1, margin: 0, valign: "top", align: "left" }, text: "" } },
-    { placeholder: { options: { name: "body", type: "body", ...msgBox, fontSize: 16, color: C.accent5, margin: 0, valign: "top", align: "left" }, text: "" } },
-    { text: { text: "CS 462 · Exercise recognition + form evaluator", options: { x: 0.5, y: 5.22, w: 6, h: 0.25, fontSize: 10, color: C.accent3, margin: 0 } } },
+    { placeholder: { options: { name: "title", type: "title", ...titleBox, fontSize: 28, bold: true, color: C.text1, margin: 0, valign: "top", align: "left" }, text: "" } },
+    { placeholder: { options: { name: "body", type: "body", ...msgBox, fontSize: 14, color: C.accent5, margin: 0, valign: "top", align: "left" }, text: "" } },
+    { text: { text: FOOTER, options: { x: 0.4, y: 5.3, w: 4, h: 0.2, fontSize: 9, color: C.accent3, margin: 0 } } },
   ],
-  slideNumber: { x: 9.1, y: 5.22, w: 0.4, h: 0.25, fontSize: 10, color: C.accent3, align: "right" },
+  slideNumber: { x: 9.2, y: 5.3, w: 0.4, h: 0.2, fontSize: 9, color: C.accent3, align: "right" },
 });
 pres.defineSlideMaster({
   title: "DARK",
   background: { color: C.text1 },
   objects: [
-    { placeholder: { options: { name: "title", type: "title", ...titleBox, fontSize: 32, bold: true, color: C.background1, margin: 0, valign: "top", align: "left" }, text: "" } },
-    { placeholder: { options: { name: "body", type: "body", ...msgBox, fontSize: 16, color: C.accent6, margin: 0, valign: "top", align: "left" }, text: "" } },
-    { text: { text: "CS 462 · Exercise recognition + form evaluator", options: { x: 0.5, y: 5.22, w: 6, h: 0.25, fontSize: 10, color: C.accent3, margin: 0 } } },
+    { placeholder: { options: { name: "title", type: "title", ...titleBox, fontSize: 28, bold: true, color: C.background1, margin: 0, valign: "top", align: "left" }, text: "" } },
+    { placeholder: { options: { name: "body", type: "body", ...msgBox, fontSize: 14, color: C.accent6, margin: 0, valign: "top", align: "left" }, text: "" } },
+    { text: { text: FOOTER, options: { x: 0.4, y: 5.3, w: 4, h: 0.2, fontSize: 9, color: C.accent3, margin: 0 } } },
   ],
-  slideNumber: { x: 9.1, y: 5.22, w: 0.4, h: 0.25, fontSize: 10, color: C.accent3, align: "right" },
+  slideNumber: { x: 9.2, y: 5.3, w: 0.4, h: 0.2, fontSize: 9, color: C.accent3, align: "right" },
 });
 
 const chartText = { catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-lt", dataLabelFontFace: "+mn-lt", titleFontFace: "+mn-lt" };
 
-function stat(slide, name, x, y, w, big, label, bigColor, labelColor, bigSize = 30) {
-  slide.addText(big, { x, y, w, h: 0.55, fontSize: bigSize, bold: true, fontFace: THEME.headFontFace, color: bigColor, margin: 0, isTextBox: true, objectName: name + " number" });
-  slide.addText(label, { x, y: y + 0.55, w, h: 0.5, fontSize: 11, color: labelColor, margin: 0, valign: "top", isTextBox: true, objectName: name + " label" });
+// ---------- helpers ----------
+// one box of a pipeline diagram: bold heading + small text; style "plain" | "ours" (orange border) | "dark"
+function box(slide, name, x, y, w, h, head, body, style = "plain") {
+  const fill = style === "dark" ? C.text2 : style === "ours" ? C.background1 : C.background2;
+  const line = style === "ours" ? { color: C.accent1, width: 2 } : { type: "none" };
+  slide.addShape(pres.ShapeType.roundRect, { x, y, w, h, fill: { color: fill }, line, rectRadius: 0.06, objectName: name });
+  const headColor = style === "dark" ? C.background1 : C.text1;
+  const bodyColor = style === "dark" ? C.accent6 : C.text2;
+  slide.addText(head, { x: x + 0.08, y: y + 0.06, w: w - 0.16, h: 0.28, fontSize: 11, bold: true, color: headColor, margin: 0, valign: "top", isTextBox: true, objectName: name + " heading" });
+  slide.addText(body, { x: x + 0.08, y: y + 0.34, w: w - 0.16, h: h - 0.4, fontSize: 9, color: bodyColor, margin: 0, valign: "top", isTextBox: true, objectName: name + " text" });
 }
+
+function arrow(slide, name, x, yMid, color) {
+  slide.addShape(pres.ShapeType.rightArrow, { x, y: yMid - 0.1, w: 0.17, h: 0.2, fill: { color }, line: { type: "none" }, objectName: name });
+}
+
+function stat(slide, name, x, y, w, big, label, bigColor, labelColor, bigSize = 24) {
+  slide.addText(big, { x, y, w, h: 0.42, fontSize: bigSize, bold: true, fontFace: THEME.headFontFace, color: bigColor, margin: 0, isTextBox: true, objectName: name + " number" });
+  slide.addText(label, { x, y: y + 0.42, w, h: 0.45, fontSize: 9.5, color: labelColor, margin: 0, valign: "top", isTextBox: true, objectName: name + " label" });
+}
+
+// three portrait (3:4) image tiles with a caption under each
+function tiles(slide, name, x, y, w, files, captions, captionColor) {
+  const gap = 0.07, tw = (w - 2 * gap) / 3, th = tw * 4 / 3;
+  files.forEach((f, i) => {
+    const tx = x + i * (tw + gap);
+    slide.addImage({ path: path.join(IMG, f), x: tx, y, w: tw, h: th, altText: captions[i], objectName: `${name} ${i + 1}` });
+    slide.addText(captions[i], { x: tx, y: y + th + 0.03, w: tw, h: 0.32, fontSize: 8.5, color: captionColor, margin: 0, align: "center", valign: "top", isTextBox: true, objectName: `${name} caption ${i + 1}` });
+  });
+  return th;
+}
+
+function credit(slide, text, color) {
+  slide.addText(text, { x: 4.5, y: 5.3, w: 4.6, h: 0.2, fontSize: 8, color, margin: 0, align: "right", isTextBox: true, objectName: "Credit" });
+}
+
+const ROW1 = 1.32, ROW1_H = 1.2, ROW1_MID = ROW1 + ROW1_H / 2;
 
 // ---------- slide 1: exercise recognition ----------
 pres.addSection({ title: "Exercise recognition" });
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Exercise recognition" });
   s.addText("Exercise recognition", { placeholder: "title" });
-  s.addText("Deep learning on pose keypoints: 4 models score about 0.94 on people they never saw", { placeholder: "body" });
+  s.addText("Deep learning on pose keypoints: 4 models score about 0.94 on 4 people they never saw", { placeholder: "body" });
+
+  // architecture: video -> MediaPipe -> window -> our models -> 7 classes
+  box(s, "Input", 0.4, ROW1, 1.5, ROW1_H, "Phone video", "Mendeley: 975 videos, 26 people, 7 exercises, 3 camera views, 15 fps");
+  arrow(s, "Arrow 1", 1.95, ROW1_MID, C.accent3);
+  box(s, "Pose", 2.17, ROW1, 1.5, ROW1_H, "MediaPipe Pose", "pretrained, frozen (not ours): 33 joints × (x, y, z) per frame");
+  arrow(s, "Arrow 2", 3.72, ROW1_MID, C.accent3);
+  box(s, "Window", 3.94, ROW1, 1.5, ROW1_H, "Normalize + window", "center on hips, ÷ torso length; 4 s = 60 frames\n→ tensor (60, 99)");
+  arrow(s, "Arrow 3", 5.49, ROW1_MID, C.accent3);
+  box(s, "Models", 5.71, ROW1, 2.92, ROW1_H, "4 sequence models (trained by us)", "", "ours");
+  s.addText([
+    { text: "Temporal CNN", options: { bold: true } }, { text: "  Conv1d k=5, 2 residual blocks · 115k", options: { breakLine: true } },
+    { text: "GRU", options: { bold: true } }, { text: "  2 layers × 128, last hidden state · 188k", options: { breakLine: true } },
+    { text: "Transformer", options: { bold: true } }, { text: "  d=64, 4 heads, 2 layers + pos. enc. · 74k", options: { breakLine: true } },
+    { text: "MLP", options: { bold: true } }, { text: "  mean + max over time, no order · 43k" },
+  ], { x: 5.79, y: ROW1 + 0.36, w: 2.78, h: 0.8, fontSize: 8.5, color: C.text2, margin: 0, valign: "top", paraSpaceAfter: 2, isTextBox: true, objectName: "Model list" });
+  arrow(s, "Arrow 4", 8.68, ROW1_MID, C.accent1);
+  box(s, "Output", 8.9, ROW1, 0.7, ROW1_H, "7", "exercise logits → softmax");
+  s.addText("Training: cross-entropy · Adam + cosine schedule · dropout, weight decay · augmentation: mirror (swap left/right), jitter, time-stretch · 3 seeds · split 18 / 4 / 4 people",
+    { x: 0.4, y: ROW1 + ROW1_H + 0.06, w: 9.2, h: 0.22, fontSize: 9, italic: true, color: C.accent5, margin: 0, isTextBox: true, objectName: "Training line" });
+
+  // bottom row: 3 views | chart | cross-view card
+  const y2 = 2.92;
+  const th1 = tiles(s, "View", 0.4, y2, 3.3, ["view_front.jpg", "view_side.jpg", "view_diagonal.jpg"],
+    ["front", "side", "diagonal"], C.accent5);
+  s.addText("One person, three phone cameras, with our skeleton overlay.", { x: 0.4, y: y2 + th1 + 0.3, w: 3.3, h: 0.25, fontSize: 8.5, italic: true, color: C.accent5, margin: 0, isTextBox: true, objectName: "Views caption" });
 
   s.addChart(pres.ChartType.bar, [{
     name: "Test macro-F1",
-    labels: ["Temporal CNN", "GRU", "Transformer", "MLP", "Logistic reg. (baseline)"],
+    labels: ["CNN", "GRU", "Transformer", "MLP", "Log. reg."],
     values: [0.941, 0.938, 0.935, 0.917, 0.877],
   }], {
-    x: 0.4, y: 1.45, w: 5.4, h: 3.65, objectName: "Exercise model chart",
-    barDir: "col", barGapWidthPct: 60,
+    x: 3.82, y: y2 - 0.08, w: 3.18, h: 2.35, objectName: "Exercise model chart",
+    barDir: "col", barGapWidthPct: 55,
     chartColors: [HEX.accent1, HEX.accent1, HEX.accent1, HEX.accent1, HEX.accent3],
-    showTitle: true, title: "Test macro-F1, 7 exercises, 4 unseen people (mean of 3 seeds)", titleFontSize: 12, titleColor: HEX.dk2,
-    showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.000", dataLabelFontSize: 11, dataLabelColor: HEX.dk1,
+    showTitle: true, title: "Test macro-F1, 4 unseen people (mean of 3 seeds)", titleFontSize: 10, titleColor: HEX.dk2,
+    showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.000", dataLabelFontSize: 9, dataLabelColor: HEX.dk1,
     valAxisMinVal: 0, valAxisMaxVal: 1, valAxisMajorUnit: 0.25, valAxisLabelFormatCode: "0.00",
-    valAxisLabelColor: HEX.accent5, catAxisLabelColor: HEX.dk2, catAxisLabelFontSize: 10, valAxisLabelFontSize: 10,
+    valAxisLabelColor: HEX.accent5, catAxisLabelColor: HEX.dk2, catAxisLabelFontSize: 9, valAxisLabelFontSize: 8,
     valGridLine: { color: HEX.accent6, size: 0.5 }, catGridLine: { style: "none" }, showLegend: false, ...chartText,
   });
 
-  // dataset stats, three across
-  stat(s, "Exercises", 6.15, 1.5, 1.05, "7", "exercises", C.text1, C.accent5);
-  stat(s, "Videos", 7.25, 1.5, 1.1, "975", "videos", C.text1, C.accent5);
-  stat(s, "People", 8.4, 1.5, 1.1, "26", "people, split by person", C.text1, C.accent5);
+  s.addShape(pres.ShapeType.roundRect, { x: 7.1, y: y2, w: 2.5, h: 1.55, fill: { color: C.background2 }, line: { type: "none" }, rectRadius: 0.06, objectName: "Cross-view card" });
+  s.addText("0.52", { x: 7.25, y: y2 + 0.08, w: 2.2, h: 0.5, fontSize: 28, bold: true, fontFace: THEME.headFontFace, color: C.accent1, margin: 0, isTextBox: true, objectName: "Cross-view number" });
+  s.addText("F1 on the side view when it was left out of training vs 0.90 when it was included. Leaving out front or diagonal costs only about 11 points.",
+    { x: 7.25, y: y2 + 0.6, w: 2.2, h: 0.9, fontSize: 9.5, color: C.text2, margin: 0, valign: "top", isTextBox: true, objectName: "Cross-view label" });
+  s.addText("The 4 models tie within noise (all beat the 0.877 baseline): the camera view matters more than the architecture.",
+    { x: 7.1, y: y2 + 1.65, w: 2.5, h: 0.65, fontSize: 9.5, italic: true, color: C.accent5, margin: 0, valign: "top", isTextBox: true, objectName: "Takeaway" });
+  credit(s, "Data: Mendeley multi-view fitness videos (CC BY 4.0)", C.accent3);
 
-  // cross-view card
-  s.addShape(pres.ShapeType.roundRect, { x: 6.1, y: 2.75, w: 3.4, h: 1.55, fill: { color: C.background2 }, line: { type: "none" }, rectRadius: 0.08, objectName: "Cross-view card" });
-  s.addText("0.52", { x: 6.3, y: 2.85, w: 3.0, h: 0.6, fontSize: 32, bold: true, fontFace: THEME.headFontFace, color: C.accent1, margin: 0, isTextBox: true, objectName: "Cross-view number" });
-  s.addText("F1 on a camera angle it never trained on (side view). Front 0.85, diagonal 0.82.", { x: 6.3, y: 3.45, w: 3.0, h: 0.75, fontSize: 12, color: C.text2, margin: 0, valign: "top", isTextBox: true, objectName: "Cross-view label" });
-
-  s.addText("The 4 models tie within noise: the camera view matters more than the architecture.", { x: 6.1, y: 4.45, w: 3.4, h: 0.6, fontSize: 12, italic: true, color: C.accent5, margin: 0, valign: "top", isTextBox: true, objectName: "Takeaway" });
-
-  s.addNotes("Task: which of 7 exercises is the person doing, from MediaPipe pose keypoints (33 joints per frame, 4-second windows). " +
-    "Data: Mendeley, 975 videos after removing duplicates, 26 people, split 18/4/4 by person so test people are never seen in training. " +
-    "All four deep models (temporal CNN, GRU, transformer, MLP) land at 0.92-0.94 macro-F1 on the test people, above the logistic-regression baseline at 0.88. The gap between them is inside the seed noise, so we do not claim a winner. " +
-    "The real limit is the camera: trained on front + diagonal and tested on the side view, F1 drops to 0.52.");
+  s.addNotes("First, which exercise is the person doing. Input is ordinary phone video from the Mendeley dataset: 975 videos, 26 people, 7 exercises, filmed from the front, side and diagonal. " +
+    "MediaPipe, a pretrained pose model we keep frozen, turns every frame into 33 joints. We center them on the hips, divide by torso length so distance to the camera doesn't matter, and cut 4-second windows: a 60 by 99 tensor. " +
+    "On that we trained four sequence models: a temporal CNN, a GRU, a transformer, and an MLP that ignores frame order, with cross-entropy and Adam, split by person so the 4 test people were never seen. " +
+    "All four land at 0.92 to 0.94 macro-F1, above the 0.88 logistic-regression baseline, and within seed noise of each other. " +
+    "The bigger effect is the camera: leave the side view out of training and it drops to 0.52.");
 }
 
 // ---------- slide 2: form check ----------
@@ -105,7 +168,24 @@ pres.addSection({ title: "Form check" });
 {
   const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Form check" });
   s.addText("Form check", { placeholder: "title" });
-  s.addText("Classical ML on named faults: squat 5 of 5 pass, push-up 3 of 6 (official test, unseen people)", { placeholder: "body" });
+  s.addText("Classical ML, one yes/no detector per named fault: squat 5 of 5 pass, push-up 3 of 6 (official test)", { placeholder: "body" });
+
+  box(s, "Clip", 0.4, ROW1, 1.5, ROW1_H, "Home video clip", "Qualcomm QEVD: 5,599 push-up and squat clips, ~5 s, front view, tagged e.g. \"too shallow\"");
+  arrow(s, "Arrow 1", 1.95, ROW1_MID, C.accent3);
+  box(s, "Features", 2.17, ROW1, 1.75, ROW1_H, "86 features", "from MediaPipe joints: joint-angle statistics + measures: hands ÷ shoulder width, feet ÷ hip width, hip drop, sway");
+  arrow(s, "Arrow 2", 3.97, ROW1_MID, C.accent3);
+  box(s, "People", 4.19, ROW1, 1.5, ROW1_H, "Split by person", "no person IDs: 944 groups by room background; 0.0% of look-alike clips cross train/test");
+  arrow(s, "Arrow 3", 5.74, ROW1_MID, C.accent3);
+  box(s, "Classical", 5.96, ROW1, 2.17, ROW1_H, "6 classical models (ours)", "logistic regression, kNN, SVM (RBF), decision tree, random forest, gradient boosting; best per fault by 5-fold group CV, then test once", "ours");
+  arrow(s, "Arrow 4", 8.18, ROW1_MID, C.accent1);
+  box(s, "Faults", 8.4, ROW1, 1.2, ROW1_H, "11 faults", "yes / no each; bar fixed in advance: macro-F1 ≥ 0.70");
+  s.addText("A tag is a fault only if the dataset's own description calls it wrong (\"too wide\"). Not deep learning: Mendeley's one good/bad label stayed near chance with every model.",
+    { x: 0.4, y: ROW1 + ROW1_H + 0.06, w: 9.2, h: 0.22, fontSize: 9, italic: true, color: C.accent5, margin: 0, isTextBox: true, objectName: "Label line" });
+
+  const y2 = 2.92;
+  const th2 = tiles(s, "Squat", 0.4, y2, 3.3, ["qevd_correct.jpg", "qevd_feet_too_narrow.jpg", "qevd_feet_too_wide.jpg"],
+    ["correct: 1.7×", "too narrow: 0.38×", "too wide: 3.0×"], C.accent5);
+  s.addText("Feet width ÷ hip width, one of the 86 features (test clips the detectors got right).", { x: 0.4, y: y2 + th2 + 0.3, w: 3.3, h: 0.4, fontSize: 8.5, italic: true, color: C.accent5, margin: 0, valign: "top", isTextBox: true, objectName: "Squat caption" });
 
   const det = [
     ["Squat: feet too narrow", 0.904], ["Squat: too deep", 0.831], ["Squat: back not straight", 0.803],
@@ -114,65 +194,67 @@ pres.addSection({ title: "Form check" });
     ["Push-up: too shallow", 0.686], ["Push-up: hips", 0.674], ["Push-up: too deep", 0.658],
   ].reverse(); // horizontal bar charts draw the first category at the bottom
   s.addChart(pres.ChartType.bar, [{ name: "Test macro-F1", labels: det.map(d => d[0]), values: det.map(d => d[1]) }], {
-    x: 0.4, y: 1.4, w: 5.6, h: 3.75, objectName: "Fault detector chart",
-    barDir: "bar", barGapWidthPct: 45,
+    x: 3.78, y: y2 - 0.1, w: 3.4, h: 2.42, objectName: "Fault detector chart",
+    barDir: "bar", barGapWidthPct: 35,
     chartColors: det.map(d => (d[1] >= 0.70 ? HEX.accent2 : HEX.accent3)),
-    showTitle: true, title: "Test macro-F1 per fault detector (teal = passes the 0.70 bar)", titleFontSize: 12, titleColor: HEX.dk2,
-    showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.00", dataLabelFontSize: 10, dataLabelColor: HEX.dk1,
-    valAxisMinVal: 0, valAxisMaxVal: 1, valAxisMajorUnit: 0.25, valAxisLabelFormatCode: "0.00",
-    valAxisLabelColor: HEX.accent5, catAxisLabelColor: HEX.dk2, catAxisLabelFontSize: 10, valAxisLabelFontSize: 10,
+    showTitle: true, title: "Test macro-F1 per fault (teal = passes 0.70)", titleFontSize: 10, titleColor: HEX.dk2,
+    showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.00", dataLabelFontSize: 8, dataLabelColor: HEX.dk1,
+    valAxisMinVal: 0, valAxisMaxVal: 1, valAxisMajorUnit: 0.5, valAxisLabelFormatCode: "0.0",
+    valAxisLabelColor: HEX.accent5, catAxisLabelColor: HEX.dk2, catAxisLabelFontSize: 8, valAxisLabelFontSize: 8,
     valGridLine: { color: HEX.accent6, size: 0.5 }, catGridLine: { style: "none" }, showLegend: false, ...chartText,
   });
 
-  stat(s, "Clips", 6.3, 1.5, 3.2, "5,599 clips", "Qualcomm QEVD, home webcam-style video; 6 classical models (logistic regression to gradient boosting)", C.text1, C.accent5, 26);
+  s.addShape(pres.ShapeType.roundRect, { x: 7.25, y: y2, w: 2.35, h: 1.4, fill: { color: C.background2 }, line: { type: "none" }, rectRadius: 0.06, objectName: "Bad-label card" });
+  s.addText("0.57", { x: 7.4, y: y2 + 0.08, w: 2.05, h: 0.5, fontSize: 28, bold: true, fontFace: THEME.headFontFace, color: C.accent1, margin: 0, isTextBox: true, objectName: "Bad-label number" });
+  s.addText("push-up \"any fault\" as one lumped label: fails, like Mendeley's good/bad (0.62). Named faults work.",
+    { x: 7.4, y: y2 + 0.6, w: 2.05, h: 0.75, fontSize: 9.5, color: C.text2, margin: 0, valign: "top", isTextBox: true, objectName: "Bad-label text" });
+  s.addText("A front camera sees width and sway, not push-up depth or hip sag.",
+    { x: 7.25, y: y2 + 1.5, w: 2.35, h: 0.55, fontSize: 9.5, italic: true, color: C.accent5, margin: 0, valign: "top", isTextBox: true, objectName: "Takeaway" });
+  credit(s, "Data: Qualcomm QEVD-FIT-300K (NeurIPS 2024)", C.accent3);
 
-  s.addShape(pres.ShapeType.roundRect, { x: 6.25, y: 2.75, w: 3.25, h: 1.35, fill: { color: C.background2 }, line: { type: "none" }, rectRadius: 0.08, objectName: "Bad-label card" });
-  s.addText("0.57", { x: 6.45, y: 2.83, w: 2.9, h: 0.55, fontSize: 30, bold: true, fontFace: THEME.headFontFace, color: C.accent1, margin: 0, isTextBox: true, objectName: "Bad-label number" });
-  s.addText("Push-up with one lumped \"bad\" label fails (Mendeley: 0.62). Named faults work.", { x: 6.45, y: 3.38, w: 2.9, h: 0.65, fontSize: 12, color: C.text2, margin: 0, valign: "top", isTextBox: true, objectName: "Bad-label text" });
-
-  s.addText("A front camera sees width and sway, not push-up depth or hip sag.", { x: 6.3, y: 4.3, w: 3.2, h: 0.6, fontSize: 12, italic: true, color: C.accent5, margin: 0, valign: "top", isTextBox: true, objectName: "Takeaway" });
-
-  s.addNotes("Form is judged with traditional machine learning: hand-made features from the keypoints (joint-angle statistics plus measures such as hand width / shoulder width, feet width, hip drop, torso lean, sideways sway) and one yes/no detector per named fault. " +
-    "Data: Qualcomm QEVD-FIT-300K, 5,599 push-up and squat clips with tags such as 'too shallow' or 'hands too wide'. A tag counts as a fault only if the dataset's own description says it is wrong. " +
-    "Models were chosen with 5-fold cross-validation grouped by recording setup, then scored once on Qualcomm's official test split, which we checked keeps people apart. " +
-    "Squat: all 5 faults pass the pre-registered 0.70 bar. Push-up: width and sway pass; depth and hips do not, because the camera looks along the body. " +
-    "One lumped 'bad' label fails for push-ups here (0.57) and on Mendeley (0.62): the label has to name the fault.");
+  s.addNotes("Second, is the form right, for push-ups and squats. Mendeley's good/bad label never says what was wrong, and every model, deep or classical, stayed near chance on it. " +
+    "So we used Qualcomm's QEVD dataset: 5,599 short home videos where each clip is tagged with what the person did, like 'too shallow' or 'hands very wide'. We count a tag as a fault only if the dataset's own description calls it wrong. " +
+    "From the same MediaPipe joints we compute 86 hand-made features, for example feet width divided by hip width, and train one yes/no detector per fault with six classical models. There are no person IDs, so we grouped clips by the room in the background to keep people apart. " +
+    "On the official test split, all 5 squat faults pass our 0.70 bar, and 3 of 6 push-up faults do. Depth and hip sag fail, because a front camera looks along the body. A single lumped 'bad' label fails again at 0.57.");
 }
 
-// ---------- slide 3: demo ----------
+// ---------- slide 3: live demo ----------
 pres.addSection({ title: "Demo" });
 {
   const s = pres.addSlide({ masterName: "DARK", sectionTitle: "Demo" });
   s.addText("Live demo", { placeholder: "title" });
-  s.addText("Webcam to prediction in real time, on a laptop", { placeholder: "body" });
+  s.addText("Webcam → skeleton → exercise name and form cues, in real time on a laptop", { placeholder: "body" });
 
-  const steps = [
-    ["Webcam or video", "any camera, any room"],
-    ["MediaPipe pose", "33 joints per frame (pretrained, frozen)"],
-    ["Last 4 seconds", "60 frames, normalized like training"],
-    ["Our models", "exercise + confidence; squat fault + feedback"],
-  ];
-  const bw = 1.95, gap = 0.4, y0 = 1.65;
-  steps.forEach(([head, sub], i) => {
-    const x = 0.5 + i * (bw + gap);
-    s.addShape(pres.ShapeType.roundRect, { x, y: y0, w: bw, h: 1.15, fill: { color: i === 3 ? C.accent1 : C.text2 }, line: { type: "none" }, rectRadius: 0.1, objectName: `Step ${i + 1}` });
-    s.addText(head, { x: x + 0.15, y: y0 + 0.12, w: bw - 0.3, h: 0.35, fontSize: 15, bold: true, color: C.background1, margin: 0, isTextBox: true, objectName: `Step ${i + 1} title` });
-    s.addText(sub, { x: x + 0.15, y: y0 + 0.5, w: bw - 0.3, h: 0.55, fontSize: 11, color: i === 3 ? C.background1 : C.accent6, margin: 0, valign: "top", isTextBox: true, objectName: `Step ${i + 1} text` });
-    if (i < steps.length - 1) {
-      s.addShape(pres.ShapeType.rightArrow, { x: x + bw + 0.08, y: y0 + 0.43, w: gap - 0.16, h: 0.3, fill: { color: C.accent3 }, line: { type: "none" }, objectName: `Arrow ${i + 1}` });
-    }
+  // two real screenshots, portrait (506 x 900)
+  const sh = 3.62, sw = sh * 506 / 900, sy = 1.32;
+  [["demo_exercise.jpg", "exercise_demo.py: GRU says \"squat 100%\""], ["demo_form.jpg", "form_demo.py: \"Too shallow\" cue"]].forEach(([f, cap], i) => {
+    const x = 0.4 + i * (sw + 0.15);
+    s.addImage({ path: path.join(IMG, f), x, y: sy, w: sw, h: sh, altText: cap, objectName: `Screenshot ${i + 1}` });
+    s.addText(cap, { x, y: sy + sh + 0.04, w: sw, h: 0.25, fontSize: 8.5, color: C.accent6, margin: 0, align: "center", isTextBox: true, objectName: `Screenshot caption ${i + 1}` });
   });
 
-  stat(s, "FPS", 0.5, 3.3, 2.7, "55 fps", "exercise demo speed (offline test, M2 Max laptop)", C.accent4, C.accent6);
-  stat(s, "Windows", 3.6, 3.3, 2.7, "52 / 52", "4-second windows called \"squat\" on a squat video", C.accent4, C.accent6);
-  stat(s, "Reps", 6.7, 3.3, 2.8, "28 / 31", "squat reps labeled right for a held-out EC3D person", C.accent4, C.accent6);
+  // pipeline on the right
+  const px = 4.65, bw = 1.5, gap = 0.2, py = 1.32, ph = 1.12;
+  box(s, "Step 1", px, py, bw, ph, "MediaPipe", "33 joints per webcam frame; body not fully visible → \"step back\"", "dark");
+  arrow(s, "Arrow 1", px + bw + 0.015, py + ph / 2, C.accent3);
+  box(s, "Step 2", px + bw + gap, py, bw, ph, "Exercise", "last 4 s → GRU → which of 7 exercises, every 0.5 s", "dark");
+  arrow(s, "Arrow 2", px + 2 * bw + gap + 0.015, py + ph / 2, C.accent3);
+  box(s, "Step 3", px + 2 * (bw + gap), py, bw, ph, "Form", "last 5 s → 86 features → the 8 detectors that passed test, every 1 s", "dark");
 
-  s.addText("Next: live push-up and squat fault check with the Qualcomm detectors.", { x: 0.5, y: 4.6, w: 9.0, h: 0.35, fontSize: 12, italic: true, color: C.accent6, margin: 0, isTextBox: true, objectName: "Next step" });
+  const gx = [px, px + 2.5], gy = [2.72, 3.72];
+  stat(s, "FPS", gx[0], gy[0], 2.3, "55 fps", "exercise demo on an M2 Max laptop (54–56 across runs)", C.accent4, C.accent6);
+  stat(s, "Windows", gx[1], gy[0], 2.3, "52 / 52", "4-second windows called \"squat\" on a squat video", C.accent4, C.accent6);
+  stat(s, "Agreement", gx[0], gy[1], 2.3, "93–100%", "live code gives the offline answer (40 test clips per fault)", C.accent4, C.accent6);
+  stat(s, "Shallow", gx[1], gy[1], 2.3, "14 / 28", "checks say \"too shallow\" on a 'bad' Mendeley squat that was shallow", C.accent4, C.accent6);
 
-  s.addNotes("Two tools. demo/exercise_demo.py --webcam: skeleton overlay plus the predicted exercise and its confidence; a 'step back' message when the body is not fully visible, never a fake verdict. " +
-    "demo/squat_demo.py --ec3d PERSON replays a person held out of training and gives the fault and a feedback sentence; logistic regression on 4 squat measures gets 28 of 31 reps right for that person. " +
-    "Speed: 55 frames per second in an offline test on the laptop, faster than a webcam delivers. " +
-    "Fallback: a pre-recorded video in case the webcam misbehaves. Next step: swap the live squat check for the Qualcomm-trained detectors and add push-ups.");
+  s.addText("Now live: s = squat, p = push-up. \"No fault detected\" is not \"perfect form\": only faults that passed the test are checked.",
+    { x: px, y: 4.72, w: 4.95, h: 0.45, fontSize: 10, italic: true, color: C.accent6, margin: 0, valign: "top", isTextBox: true, objectName: "Live line" });
+
+  s.addNotes("Finally, both models run live on a laptop webcam. MediaPipe gives the skeleton every frame; if the whole body isn't visible it says step back instead of guessing. " +
+    "Every half second the GRU looks at the last 4 seconds and names the exercise. That runs at about 55 frames per second and called all 52 windows of a held-out squat video 'squat'. " +
+    "Every second the form check takes the last 5 seconds, computes the same 86 features as training, and runs only the detectors that passed on test. The live code gives the same answer as the offline pipeline on 93 to 100 percent of test clips. " +
+    "On a Mendeley squat labelled bad that we saw was too shallow, it says 'too shallow' in 14 of 28 checks. " +
+    "Now the live demo: squats first, then push-ups.");
 }
 
 (async () => {

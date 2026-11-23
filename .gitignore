@@ -34,3 +34,6 @@ results/*.log
 ~$*
 # fitted Qualcomm detectors (refit with python -m src.qevd_form --exercise X --save-detectors)
 results/qevd_form/*.joblib
+# Qualcomm frames (research-only data; regenerate with python presentation/make_images.py)
+presentation/images/qevd_*
+presentation/images/tmp/
