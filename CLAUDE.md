@@ -50,7 +50,7 @@ so keep code simple, readable, and close to how the lectures do things.
 - **Objective:** cross-entropy (class-weighted if good/bad is imbalanced). CE = MLE for classification (COURSE_NOTES §2).
 - **Algorithm:** Adam, cosine LR schedule, dropout, weight decay, gradient clipping for the RNN, and keypoint augmentation (mirror, jitter, time-stretch).
 - **Evaluation:** split **by subject**. Accuracy, macro-F1, confusion matrices. Baselines: majority class, hand-written joint-angle rules (3D all-view and view-aware 2D), angle statistics + logistic regression, and the MLP. Ablations (Task A first): model type; all views vs single view; **train on 2 views, test on the held-out view**; with/without augmentation; coordinates vs coordinates + joint angles.
-- **Demo:** run on a video file or live webcam: skeleton overlay, predicted exercise + confidence, rep counter. Squat: fault + feedback sentence from the EC3D checker (primary demo on the held-out EC3D person; live webcam marked experimental, fallback = depth rule). **No form verdict for the other 6 exercises.** Bad landmarks → "step back", never "bad form". Keep a pre-recorded fallback in case the webcam misbehaves during the presentation.
+- **Demo (two separate tools, decided 2026-11-14):** `demo/exercise_demo.py` on a video file or live webcam: skeleton overlay, predicted exercise + confidence, rep counter, no form verdict. `demo/squat_demo.py` assumes squats (no exercise model): fault + feedback sentence from the EC3D checker (primary demo on the held-out EC3D person; live webcam marked experimental, fallback = depth rule). Shared code in `demo/common.py`. **No form verdict for the other 6 exercises.** Bad landmarks → "step back", never "bad form". Keep a pre-recorded fallback in case the webcam misbehaves during the presentation.
 - **Failure analysis:** occluded landmarks (side view hides the far limbs), view mismatch, the tricep ↔ shoulder-press confusion (7 of the GRU's 10 wrong test videos), a "bad" row that looks like a bicep curl, and **why form doesn't transfer across people** (memorizing people, undefined labels, setup/rest frames, faults the keypoints can't show).
 - **Related work (for slides):** Bang & Park 2024 (Sensors, 1D-CNN, exercise only, avatar data, no subject split); Riccio 2024 (arXiv 2411.11548, BiLSTM on landmarks + angles, exercise only, 0.88 on held-out gym video, split not subject-wise); Good-GYM (open-source rep counter, one angle + two thresholds, no form model). None evaluates form across unseen people.
 
@@ -96,7 +96,7 @@ DL/
 │   ├── evaluate.py      # every run on TEST once: window + video scores, per-view/exercise, confusion PNGs [done]
 │   └── utils.py         # seed, device, CSV logger                                               [done]
 ├── notebooks/           # analysis.ipynb: every presentation figure -> results/figures/   [done]
-├── demo/                # video/webcam demo script
+├── demo/                # exercise_demo.py (guesser + reps), squat_demo.py (squat form), common.py (shared)
 └── results/             # metrics CSV/JSON, plots (checkpoints gitignored)
 ```
 Data flow: `data/raw/*.mp4` → `extract_keypoints.py` → `data/keypoints/*.npy` → `train.py` (uses `data.py` + `models.py`, driven by `configs/*.yaml`)
