@@ -519,6 +519,10 @@ Data in hand: Parts 3 + 4 = 7,128 clips (push-up 4,344 incl. 338 official test, 
   Motion gate from `--gate-stats` (5th percentile of train clips: knees 17.1, elbows 36.7 -> gates 15 / 35). `--qevd-check 40`: live vs offline
   yes/no agreement 0.93-1.00 per detector. Mendeley front squats (no labels used): subject 3 bad -> "shallow" 14/28 checks (the student saw
   "not deep enough"), subject 24 bad -> feet too narrow 25/25 ("stance moved"), good clips 0-5 alarms in 28 checks. Webcam not yet tried live.
+- **Auto mode ✅ 2026-11-23** (student's request; tag `presentation-v1` = the version before it): `form_demo.py --exercise auto` (default)
+  runs the Task A GRU exactly as exercise_demo.py; 2 agreeing predictions with smoothed confidence >= 0.6 switch the detectors (buffer kept).
+  Mendeley: squats -> squat at 4.3 s, push-up -> push_up, bicep curl -> no form check. `--auto-check 40` (Qualcomm test clips, cross-dataset
+  for the GRU): squat 34/40 (shoulder 3, never confident 3), push-up 33/40 (squat 3, never confident 4).
   (push-up), which is the Mendeley failure reproduced on new data.
 
 **17a · Data (needs the finished download).**

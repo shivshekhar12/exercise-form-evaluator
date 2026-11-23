@@ -108,7 +108,7 @@ python demo/exercise_demo.py --video "data/raw/Dataset Exercise Quality-wise/squ
 python demo/squat_demo.py --ec3d Vidit --checker logreg     # replay a held-out EC3D person with fault + feedback
 python demo/squat_demo.py --webcam --checker logreg         # live squat check (experimental, see Demo below)
 python -m src.qevd_form --exercise squat --save-detectors   # once: detectors that passed on test -> .joblib (also push_up)
-python demo/form_demo.py --webcam --exercise squat          # live Qualcomm form check (s / p switch exercise)
+python demo/form_demo.py --webcam                           # live: GRU picks the exercise, Qualcomm detectors check form
 ```
 
 ## Pose estimation
@@ -314,7 +314,12 @@ The test split was spent in M11, so these are val-only (4 people) and labelled e
   held-out EC3D person (logistic regression: 28 of 31 reps right). `--webcam` is experimental: the EC3D models were
   trained on OpenPose skeletons and transfer poorly to MediaPipe (see M16).
 - Bad landmarks show "step back", never a form verdict. There is no form verdict for the other 5 exercises.
-- `form_demo.py` (video file or `--webcam`, `--exercise squat|push_up`, keys s/p switch live): the Qualcomm
+- `form_demo.py` **auto mode (default)** connects the two halves: the exercise GRU (deep learning, Mendeley) names the
+  exercise every 0.5 s, and after 2 confident (≥ 0.6) agreeing predictions the form check switches to that exercise's
+  Qualcomm detectors; other exercises get no form verdict. Keys: a = auto, s / p = fix squat / push-up. On Qualcomm
+  test clips the GRU, never trained on Qualcomm, settles on the right exercise for 34/40 squat and 33/40 push-up clips
+  (`python demo/form_demo.py --auto-check 40`; 5 s clips, the shortest auto mode can use).
+- `form_demo.py` (video file or `--webcam`, `--exercise auto|squat|push_up`): the Qualcomm
   detectors that passed the official test (all 5 squat faults; push-up hands too wide, hands too narrow, side to
   side). Every second it takes the last 5 s of keypoints at 15 fps (= one Qualcomm clip), computes the training
   features with the same function (`src/qevd_form.keypoint_features`), and shows a cue for each fault whose

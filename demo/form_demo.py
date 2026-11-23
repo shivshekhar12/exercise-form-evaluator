@@ -1,14 +1,20 @@
 """Tool 3, the push-up / squat form check: the Qualcomm-trained classical detectors (M17), live on a webcam or a video.
 
 Usage:
-    python demo/form_demo.py --webcam --exercise squat        # live; press s = squat, p = push-up, q = quit
-    python demo/form_demo.py --webcam --exercise push_up
-    python demo/form_demo.py --video <path.mp4> --exercise squat
+    python demo/form_demo.py --webcam                          # live, exercise picked automatically; q = quit
+    python demo/form_demo.py --webcam --exercise squat         # fixed exercise; keys: s = squat, p = push-up, a = auto
+    python demo/form_demo.py --video <path.mp4>
     python demo/form_demo.py --qevd-check 40                   # does the live pipeline give the offline answers?
+    python demo/form_demo.py --auto-check 40                   # does auto mode pick the right exercise on Qualcomm clips?
     python demo/form_demo.py --gate-stats                      # where the "are you exercising?" thresholds come from
   extra flags: --save out.mp4, --no-display, --camera N, --height H (as in the other demos)
 
 Needs results/qevd_form/<exercise>_detectors.joblib (python -m src.qevd_form --exercise <exercise> --save-detectors).
+
+Auto mode (the default): the two halves of the project work together. The exercise GRU from demo/exercise_demo.py
+(deep learning, trained on Mendeley) names the exercise from the last 4 s every 0.5 s. When it says the same exercise
+with confidence >= AUTO_CONFIDENCE AUTO_STREAK times in a row, the form check switches to that exercise's detectors
+(classical ML, trained on Qualcomm). For the other 5 exercises it shows the exercise but no form verdict.
 
 What happens, every CHECK_EVERY seconds:
   1. the last WINDOW_SECONDS of MediaPipe keypoints, kept at SAMPLE_FPS (= a Qualcomm clip: ~5 s, 15 fps after
@@ -38,13 +44,19 @@ import cv2
 import joblib
 import numpy as np
 import pandas as pd
+import torch
 
+from demo import exercise_demo
 from demo.common import (GRAY, GREEN, RED, WHITE, YELLOW, Output, add_io_args, detect, draw_text, frames, open_capture,
                          prepare_save)
+from src.data import EXERCISES
 from src.extract_keypoints import make_landmarker
-from src.preprocess import fill_missing, joint_angle, mark_junk
+from src.preprocess import WINDOW_T, fill_missing, joint_angle, mark_junk, prepare, resample
 from src.qevd_form import KEYPOINTS, keypoint_features
 from src.viz import draw_skeleton
+
+AUTO_CONFIDENCE = 0.6     # auto mode: the GRU's smoothed probability needed to trust its exercise
+AUTO_STREAK = 2           # ... for this many predictions in a row (1 s), so one wrong guess doesn't switch
 
 WINDOW_SECONDS = 5.0      # a Qualcomm clip is ~5 s (median 5.0 s push-up, 4.97 s squat)
 SAMPLE_FPS = 15           # the training keypoints were extracted at 15 fps (--every 2 on 30 fps clips)
@@ -93,14 +105,16 @@ class FormChecker:
     """Keeps the last WINDOW_SECONDS of keypoints at SAMPLE_FPS and runs the detectors on them."""
 
     def __init__(self, exercise):
+        self.detectors = {e: load_detectors(e) for e in GATE}           # both exercises, loaded once
+        self.buffer = deque()                                             # (t, (33, 4)), NaN rows = nobody found
+        self.last_sample = -1e9
         self.set_exercise(exercise)
 
     def set_exercise(self, exercise):
+        """Switch detectors (None = no form check). The keypoint buffer is kept, so a switch needs no new warm-up."""
         self.exercise = exercise
-        self.saved = load_detectors(exercise)                             # {"columns", "detectors", "test_macro_f1"}
-        self.buffer = deque()                                             # (t, (33, 4)), NaN rows = nobody found
-        self.history = {name: deque(maxlen=SMOOTH) for name in self.saved["detectors"]}
-        self.last_sample = -1e9
+        self.saved = self.detectors.get(exercise)                         # {"columns", "detectors", "test_macro_f1"}
+        self.history = {name: deque(maxlen=SMOOTH) for name in (self.saved["detectors"] if self.saved else [])}
 
     def add(self, t, keypoints):
         if t - self.last_sample >= 1 / SAMPLE_FPS - 1e-3:                 # keep ~15 frames per second
@@ -145,14 +159,64 @@ def status_lines(exercise, state, probs, moved):
     return [(f"{CUES[exercise][n]}  ({100 * probs[n]:.0f}%)", YELLOW) for n in sorted(faults, key=lambda n: -probs[n])]
 
 
+class ExerciseGuesser:
+    """The Task A GRU, used exactly as in demo/exercise_demo.py (same checkpoint, same preprocessing, same 4 s window,
+    a prediction every 0.5 s averaged over the last 3). Adds the switching rule: an exercise is accepted only after
+    AUTO_STREAK predictions in a row agree with confidence >= AUTO_CONFIDENCE."""
+
+    def __init__(self):
+        self.model = exercise_demo.load_exercise_model()                  # (B, 60, 99) -> (B, 7)
+        self.buffer = deque()                                             # (t, (33, 4)) for the last 4 s
+        self.recent = deque(maxlen=exercise_demo.SMOOTH_N)
+        self.last_predict = -1e9
+        self.guess, self.confidence = None, 0.0                           # the latest smoothed prediction
+        self.streak = 0
+        self.accepted = None                                              # the exercise the form check follows
+
+    def add(self, t, keypoints):
+        self.buffer.append((t, keypoints))
+        while t - self.buffer[0][0] > exercise_demo.WINDOW_SECONDS:
+            self.buffer.popleft()
+
+    def update(self, t, width, height):
+        """Predict if it is time; -> True when the accepted exercise changed."""
+        raw = np.stack([k for _, k in self.buffer])                       # (F, 33, 4)
+        junk = np.isnan(mark_junk(raw)[:, 0, 0]).mean()
+        if junk > exercise_demo.MAX_JUNK_FRACTION:
+            self.recent.clear()
+            self.streak = 0
+            return False
+        full = t - self.buffer[0][0] >= exercise_demo.WINDOW_SECONDS - 0.2
+        if not full or t - self.last_predict < exercise_demo.PREDICT_EVERY:
+            return False
+        self.last_predict = t
+        x = resample(prepare(raw, width, height), WINDOW_T)                # (F, 99) -> (60, 99)
+        with torch.no_grad():
+            logits = self.model(torch.tensor(x, dtype=torch.float32)[None])   # (1, 60, 99) -> (1, 7)
+        self.recent.append(torch.softmax(logits, dim=1)[0].numpy())
+        probs = np.mean(self.recent, axis=0)                              # (7,)
+        guess, self.confidence = EXERCISES[probs.argmax()], float(probs.max())
+        if self.confidence < AUTO_CONFIDENCE:
+            self.streak = 0
+        else:
+            self.streak = self.streak + 1 if guess == self.guess else 1
+        self.guess = guess
+        if self.streak >= AUTO_STREAK and guess != self.accepted:
+            self.accepted = guess
+            return True
+        return False
+
+
 # ---------------------------------------------------------------- webcam / video file
 
 def run_live(args):
-    checker = FormChecker(args.exercise)
+    auto = args.exercise == "auto"
+    checker = FormChecker(None if auto else args.exercise)
+    guesser = ExerciseGuesser()
     cap, fps_in = open_capture(args)
-    out = Output(args, fps_in, "form check (s = squat, p = push-up, q = quit)")
-    status = [("Watching... (needs a few seconds)", GRAY)]
-    fired, n_checks = Counter(), 0
+    out = Output(args, fps_in, "form check (a = auto, s = squat, p = push-up, q = quit)")
+    status = [("Recognizing the exercise..." if auto else "Watching... (needs a few seconds)", GRAY)]
+    fired, n_checks, switches = Counter(), 0, []
     last_check, start, n_frames = -1e9, time.time(), 0
 
     with make_landmarker() as landmarker:
@@ -161,8 +225,18 @@ def run_live(args):
             h, w = frame.shape[:2]
             keypoints, visible = detect(landmarker, frame, t)            # (33, 4), bool
             checker.add(t, keypoints)
+            guesser.add(t, keypoints)
 
-            if t - last_check >= CHECK_EVERY and checker.ready():
+            # 1. which exercise? (deep learning: the Task A GRU)
+            if guesser.update(t, w, h) and auto:
+                switches.append((round(t, 1), guesser.accepted))
+                checker.set_exercise(guesser.accepted if guesser.accepted in GATE else None)
+                last_check = -1e9                                         # check form right away
+                if checker.exercise is None:
+                    status = [(f"{exercise_demo.NAMES[guesser.accepted]}: form check covers push-ups and squats only", GRAY)]
+
+            # 2. is the form right? (classical ML: the Qualcomm detectors)
+            if checker.exercise and t - last_check >= CHECK_EVERY and checker.ready():
                 last_check = t
                 state, probs, moved = checker.check(w, h)
                 status = status_lines(checker.exercise, state, probs, moved)
@@ -170,28 +244,45 @@ def run_live(args):
                     n_checks += 1
                     fired.update(n for n, p in probs.items() if p > 0.5)
 
+            # 3. draw
             scale = min(1.0, args.height / h)
             shown = cv2.resize(frame, (int(w * scale), int(h * scale)))
             draw_skeleton(shown, keypoints)
-            top = [(f"{NAMES[checker.exercise]} form check (Qualcomm detectors, classical ML)",
-                    GREEN if visible else RED)]
+            if guesser.guess is None:
+                seen = ("Exercise (GRU): watching...", GRAY)
+            else:
+                name = exercise_demo.NAMES[guesser.guess]
+                seen = (f"Exercise (GRU, deep learning): {name} {guesser.confidence:.0%}",
+                        GREEN if guesser.confidence >= AUTO_CONFIDENCE else GRAY)
+            mode = "auto" if auto else "fixed"
+            form = NAMES[checker.exercise] if checker.exercise else "none"
+            top = [seen, (f"Form check (classical ML): {form} [{mode}]", WHITE if checker.exercise else GRAY)]
             if not visible:
                 top.append(("Step back: full body in frame", RED))
-            top.append((f"{n_frames / max(time.time() - start, 1e-6):.0f} fps   s = squat, p = push-up, q = quit", GRAY))
+            top.append((f"{n_frames / max(time.time() - start, 1e-6):.0f} fps   a = auto, s = squat, p = push-up, q = quit",
+                        GRAY))
             draw_text(shown, top, top=True)
             draw_text(shown, status, top=False)
 
             key = out.show(shown)
             if key in (ord("q"), 27):
                 break
-            if key in (ord("s"), ord("p")):
+            if key in (ord("s"), ord("p")):                               # fix the exercise by hand
+                auto = False
                 checker.set_exercise("squat" if key == ord("s") else "push_up")
                 status, last_check = [("Switched. Watching...", GRAY)], -1e9
+            if key == ord("a"):                                           # back to automatic
+                auto = True
+                accepted = guesser.accepted
+                checker.set_exercise(accepted if accepted in GATE else None)
+                status, last_check = [("Auto: following the exercise model", GRAY)], -1e9
 
     cap.release()
     out.close()
     elapsed = time.time() - start
     print(f"{n_frames} frames in {elapsed:.1f} s = {n_frames / elapsed:.1f} fps processed")
+    if switches:
+        print(f"auto mode switched to: {switches}")
     print(f"{n_checks} checks while exercising; faults shown: {dict(fired) or 'none'}")
 
 
@@ -236,6 +327,32 @@ def qevd_check(n):
             print(f"  {name:18s} {agree[name]}/{total} = {agree[name] / max(total, 1):.2f}")
 
 
+def auto_check(n):
+    """Auto mode on n Qualcomm clips per exercise (official test split): which exercise does the GRU (trained only on
+    Mendeley) settle on? A cross-dataset check of the exercise model; no form labels are used."""
+    index = pd.read_csv(ROOT / "data" / "qevd_index.csv")
+    for exercise in ["squat", "push_up"]:
+        clips = index[(index["exercise"] == exercise) & (index["split"] == "test")].sample(n, random_state=0)
+        result = Counter()
+        for row in clips.itertuples():
+            guesser = ExerciseGuesser()
+            cap = cv2.VideoCapture(str(ROOT / row.path))
+            fps = cap.get(cv2.CAP_PROP_FPS)
+            i = 0
+            with make_landmarker() as landmarker:
+                while True:
+                    ok, frame = cap.read()
+                    if not ok:
+                        break
+                    keypoints, _ = detect(landmarker, frame, i / fps)
+                    guesser.add(i / fps, keypoints)
+                    guesser.update(i / fps, row.width, row.height)
+                    i += 1
+            cap.release()
+            result[guesser.accepted or "none (never confident)"] += 1
+        print(f"{exercise}: {n} test clips, exercise auto mode settled on: {dict(result.most_common())}")
+
+
 def gate_stats():
     """The motion-gate thresholds: how much the knees / elbows move in the Qualcomm TRAIN clips."""
     index = pd.read_csv(ROOT / "data" / "qevd_index.csv")
@@ -255,12 +372,15 @@ def main():
     mode.add_argument("--webcam", action="store_true")
     mode.add_argument("--video", help="path to a video file")
     mode.add_argument("--qevd-check", type=int, metavar="N", help="compare live and offline answers on N clips")
+    mode.add_argument("--auto-check", type=int, metavar="N", help="which exercise auto mode picks on N clips")
     mode.add_argument("--gate-stats", action="store_true", help="print where the motion thresholds come from")
-    parser.add_argument("--exercise", choices=list(GATE), default="squat")
+    parser.add_argument("--exercise", choices=["auto"] + list(GATE), default="auto")
     add_io_args(parser)
     args = parser.parse_args()
     if args.qevd_check:
         qevd_check(args.qevd_check)
+    elif args.auto_check:
+        auto_check(args.auto_check)
     elif args.gate_stats:
         gate_stats()
     else:
