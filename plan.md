@@ -418,6 +418,7 @@ Mendeley val, best-epoch macro-F1 (optimistic: picked on val): transformer squat
 epochs 7-12, so it overfits afterwards), GRU squat 0.705 (M9), GRU push-up 0.552 / 0.526 / 0.547 and transformer push-up 0.520 / 0.627 / (third seed finished later). FINAL (results/summary.csv, mean ± std over 3 seeds): transformer squat 0.736 ± 0.015 (pass), GRU squat 0.705 ± 0.029 (narrow pass), transformer push-up 0.589 ± 0.060 (fail), GRU push-up 0.542 ± 0.014 (fail).
 `python -m src.vae --exercise squat`: AUROC 0.457 (below chance), false alarms 7.5%, bad caught 5% (fail). Push-up VAE: window AUROC 0.557 ± 0.004, video AUROC 0.598, bad caught 7.9%, false alarms 7.1% (fail).
 The EC3D VAE (16b proper) is not run yet. `src/vae.py` + `tests/test_vae.py` are done.
+**16b DROPPED 2026-11-23** (cut line Sun Nov 22 passed): the EC3D VAE is not run; reported in README as not done. The Mendeley VAE results above stay as a negative result.
 
 **Push-up per-view test (2026-11-20, `scripts/run_pushup_views.sh`, transformer, val macro-F1 mean ± std over 3 seeds):** side 0.474 ± 0.035,
 front 0.601 ± 0.020, diagonal 0.569 ± 0.016 (all views 0.589 ± 0.060). No view reaches the 0.70 bar, and the side view, our hypothesis for
@@ -538,7 +539,7 @@ Data in hand: Parts 3 + 4 = 7,128 clips (push-up 4,344 incl. 338 official test, 
 
 **Out of scope:** retraining the 7-way recognizer on Qualcomm, adding Qualcomm's other 190 exercises, deep form models on Qualcomm (unless 17e fails to separate and time remains), the coaching feedback text (QEVD-FIT-COACH).
 
-## M15 · Docs + presentation (README ~30 min by Claude · slides + rehearsal ~1–2 days, mostly you)
+## M15 · Docs + presentation ✅ README + CLAUDE.md 2026-11-23 (results incl. CNN, M16, M17; limitations; AI disclosure; 3-slide deck in presentation/. Fresh clone + new venv: 35 passed, 10 skipped (the tests that need data/); 45/45 with the data) (README ~30 min by Claude · slides + rehearsal ~1–2 days, mostly you)
 - README: how to run, the results tables, limitations (pose errors, subject count, label subjectivity, faults the keypoints can't see), CC BY 4.0 attribution, and the AI-assistance disclosure.
 - Update `CLAUDE.md`: resolved open decisions and the real commands.
 - Slides follow Data / Model / Objective / Algorithm → results → failures → demo.

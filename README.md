@@ -1,16 +1,19 @@
 # Exercise Form Evaluator (CS 462 Deep Learning, Fall 2026)
 
 **Question:** can a sequence model recognize exercises from pose keypoints across unseen people and camera views,
-and can it check squat form and say what to fix?
+and can form be judged from keypoints?
 
-From pose keypoints, we (A) classify which of 7 exercises someone is doing, and (B) check squat form: name the
-mistake (feet too wide, knees inward, not low enough, leaning forward) and turn it into feedback. We compare an MLP,
-a GRU/LSTM and a small transformer, split every experiment by person, and test generalization to unseen camera
-views. Task A uses a 7-exercise phone-video dataset. Its good/bad form labels turned out not to transfer across people
-(they are undefined, and some are duplicated with contradictory labels), so Task B uses EC3D, a squat dataset with
-defined, instructed mistakes. The Mendeley form results are kept as the contrast.
+- **Exercise recognition (the deep learning part).** From MediaPipe pose keypoints we classify which of 7 exercises
+  someone is doing. We compare an MLP, a GRU, a small transformer and a temporal CNN, split every experiment by person,
+  and test generalization to unseen camera views.
+- **Form check (classical machine learning, push-up and squat only).** One yes/no detector per *named* fault (e.g.
+  "hands too wide", "squat too shallow"), trained on Qualcomm's QEVD-FIT-300K clips with six classical models.
+- **Why form is not deep learning:** the 7-exercise dataset's good/bad labels are undefined and don't transfer across
+  people with any model we tried (deep or classical); the deep form experiments (Mendeley, EC3D, a VAE) are kept below
+  as supporting and negative results.
 
-**Status:** data pipeline, models, training, baselines, main experiments, ablations, the EC3D squat checker and the one-time test evaluation done (milestones M0–M11 in `plan.md`). Analysis, demo and slides next.
+**Status:** everything in `plan.md` M0–M17 is done except the optional deep control on Qualcomm (M17 step 6) and the
+live Qualcomm form demo (M17 step 7). Both test splits (Mendeley and Qualcomm) have been used once and are spent.
 
 ## Data
 - **Mendeley Data: "A Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels"**, v2, CC BY 4.0. https://data.mendeley.com/datasets/kgbb3yn47p/2
@@ -21,11 +24,18 @@ defined, instructed mistakes. The Mendeley form results are kept as the contrast
   Exercises", ACCV 2022), https://github.com/Jacoo-Zhao/3D-Pose-Based-Feedback-For-Physical-Exercises. We use the
   squats only: 132 sequences, 4 people, labels correct / feet too wide / knees inward / not low enough / front bent.
   No license is stated; used for evaluation only and not redistributed.
+- **QEVD-FIT-300K** (Qualcomm AI Research; "What to Say and When to Say it: Live Fitness Coaching as a Testbed for
+  Situated Interaction", NeurIPS 2024 Datasets and Benchmarks, arXiv:2407.08101). Request-based download from
+  Qualcomm; treated as research-only and not committed or redistributed. ~5 s front-view clips filmed at home, each
+  with tags such as "pushups (on knees) - shallow". We use the push-up and squat clips of Parts 3 and 4 (Part 4 holds
+  the whole official test split and the labels file): 7,128 clips, of which 5,599 are kept (see below).
 
-Put the data in `data/raw/` (not committed):
+Put the data in `data/` (not committed):
 ```
 data/raw/Dataset Exercise Quality-wise/<exercise>/<good|bad>/<front|side|diagonal>/subject_NNN_<exercise>_<good|bad>_<view>.mp4
-data/raw/ec3d/data_3D.pickle   # EC3D (from the repo above)
+data/raw/ec3d/data_3D.pickle                 # EC3D (from the repo above)
+data/qevd_labels/fine_grained_labels.json    # Qualcomm, from Part 4
+data/qevd_clips/<8-digit id>.mp4             # Qualcomm push-up and squat clips
 ```
 
 ## How to run
@@ -76,6 +86,28 @@ python -m src.baselines --split test
 
 # 11. analysis: every presentation figure -> results/figures/ (~2 min)
 jupyter nbconvert --to notebook --execute --inplace notebooks/analysis.ipynb
+
+# 12. temporal CNN (added after M11): 3 seeds, then its own one-time test run -> results/test_cnn/
+for s in 0 1 2; do python -m src.train --config configs/exercise_cnn.yaml --seed $s; done
+python -m src.evaluate --runs results/exercise_cnn_s0 results/exercise_cnn_s1 results/exercise_cnn_s2 --out results/test_cnn
+
+# 13. deep and classical form attempts on Mendeley (val only, the test split is spent)
+bash scripts/run_form_deep.sh                        # GRU / transformer, push-up and squat -> results/summary.csv
+bash scripts/run_pushup_views.sh                     # push-up transformer per camera view
+python -m src.classical_form --exercise push_up      # 6 sklearn models -> results/classical_form/ (also --exercise squat)
+python -m src.vae --exercise push_up                 # VAE trained on "good" only -> results/vae/ (also squat)
+
+# 14. Qualcomm form detectors (M17)
+python -m src.qevd_labels                            # tags -> data/qevd_index.csv, one 0/1 column per fault
+python -m src.extract_keypoints --index data/qevd_index.csv --out data/qevd_keypoints --every 2 --workers 6   # ~35 min
+python -m src.qevd_people                            # group clips by room/person -> data/qevd_groups.csv
+python -m src.qevd_form --exercise push_up           # group 5-fold CV -> results/qevd_form/push_up_cv.csv (also squat)
+python -m src.qevd_form --exercise push_up --test    # official test, ONCE (already done) -> results/qevd_form/*_test.csv
+
+# 15. demos (video file or --webcam; q quits)
+python demo/exercise_demo.py --video "data/raw/Dataset Exercise Quality-wise/squat/good/diagonal/subject_005_squat_good_diagonal.mp4"
+python demo/squat_demo.py --ec3d Vidit --checker logreg     # replay a held-out EC3D person with fault + feedback
+python demo/squat_demo.py --webcam --checker logreg         # live squat check (experimental, see Demo below)
 ```
 
 ## Pose estimation
@@ -107,13 +139,15 @@ Macro-F1, mean ± std over 3 seeds. "Window" = one 4 s clip; "video" = window lo
 
 | Task A: exercise (7 classes) | Window macro-F1 | Video macro-F1 |
 |---|---|---|
-| GRU | **0.938 ± 0.009** | 0.952 ± 0.012 |
+| Temporal CNN (added after M11, tested once, `results/test_cnn/`) | **0.941 ± 0.007** | 0.954 ± 0.003 |
+| GRU | 0.938 ± 0.009 | 0.952 ± 0.012 |
 | Transformer | 0.935 ± 0.002 | **0.958 ± 0.004** |
 | MLP (ignores frame order) | 0.917 ± 0.012 | 0.942 ± 0.007 |
 | Angle statistics + logistic regression | 0.877 | |
 | Majority class | 0.040 | |
 
-- Bicep curl, push-up and squat are recognized almost perfectly. The main confusion is **tricep extension → shoulder
+- The four networks are within ~2 points of each other (inside the seed noise), and all beat the logistic-regression
+  baseline by 4–6 points. Bicep curl, push-up and squat are recognized almost perfectly. The main confusion is **tricep extension → shoulder
   press** (GRU: 13 of 72 tricep videos), both overhead arm movements (`results/test/confusion_exercise_*.png`).
 
 | Cross-view (GRU, scored on one view) | Trained on all 3 views | Trained on the other 2 views |
@@ -143,7 +177,8 @@ Mean ± std over 3 seeds (`results/summary.csv`):
 | Experiment | Val macro-F1 |
 |---|---|
 | **Task A, exercise (7 classes)** | |
-| GRU | **0.931 ± 0.008** |
+| Temporal CNN | **0.936 ± 0.010** |
+| GRU | 0.931 ± 0.008 |
 | Transformer | 0.916 ± 0.002 |
 | MLP (ignores frame order) | 0.910 ± 0.008 |
 | Angle statistics + logistic regression (1 run) | 0.826 |
@@ -188,6 +223,70 @@ models trained on the other 3; results are pooled over the 4 folds (`results/ec3
 **Decision rule, fixed before the main experiments:** form judging counts as working for an exercise only if its mean
 validation macro-F1 over 3 seeds is at least 0.70.
 
+### Form check on Qualcomm QEVD-FIT-300K (classical ML, push-up and squat, M17)
+- **Labels** (`src/qevd_labels.py`, rule fixed before any model saw the data): a tag is a fault only if the dataset's own
+  long description says it is wrong ("too", "isn't", "sinking", ...). One yes/no detector per fault. Clips that are not
+  an attempt (resting, out of view, "child pose cheat") are dropped: 5,599 of 7,128 clips kept (push-up 3,002 = 1,611
+  regular + 1,391 on knees; squat 2,597).
+- **Features** (`src/qevd_form.py`): one clip = one sample, resampled to 60 frames; 86 features = joint-angle statistics
+  + "body line" (as in `src/classical_form.py`) + per-fault measures such as hand width / shoulder width, feet width /
+  hip width, hip and shoulder drop, and sideways sway.
+- **People** (`src/qevd_people.py`): Qualcomm has no person ID and people repeat across clips, so clips are grouped by
+  their background (a per-pixel median of 8 small frames removes the moving person) with agglomerative clustering:
+  944 groups. Validation is 5-fold GroupKFold over these groups. Check: among 4,256 clips with a near-identical
+  neighbour, 0.0% of the pairs cross Qualcomm's official train/test split (a random split would give ~8%), so the
+  official test split already holds out people.
+- **Models:** logistic regression, k-nearest neighbors, SVM (RBF), decision tree, random forest, gradient boosting,
+  fixed settings, `class_weight="balanced"`. The best model per detector is picked by group-CV AUROC, refit on all
+  training clips and scored **once** on the official test split.
+
+Official test, unseen people (`results/qevd_form/{push_up,squat}_test.csv`; bar = macro-F1 ≥ 0.70; majority-class
+macro-F1 is 0.39–0.48):
+
+| Detector | Test clips with the fault | AUROC | Macro-F1 | |
+|---|---|---|---|---|
+| Squat: feet too narrow | 49 / 200 | 0.981 | **0.904** | pass |
+| Squat: too deep | 43 / 200 | 0.907 | **0.831** | pass |
+| Squat: back not straight | 40 / 200 | 0.934 | **0.803** | pass |
+| Squat: too shallow | 41 / 200 | 0.871 | **0.729** | pass |
+| Squat: feet too wide | 52 / 200 | 0.831 | **0.704** | pass |
+| Squat: any fault | 167 / 200 | 0.917 | **0.811** | pass |
+| Push-up: side to side | 18 / 237 | 0.999 | **0.956** | pass |
+| Push-up: hands too narrow | 16 / 237 | 0.982 | **0.914** | pass |
+| Push-up: hands too wide | 42 / 237 | 0.911 | **0.798** | pass |
+| Push-up: too shallow | 31 / 237 | 0.843 | 0.686 | below |
+| Push-up: hips (raised or sagging) | 57 / 237 | 0.678 | 0.674 | below |
+| Push-up: too deep | 86 / 237 | 0.787 | 0.658 | below |
+| Push-up: any fault | 205 / 237 | 0.812 | 0.571 | fail |
+
+- **Named faults are learnable from keypoints with classical ML; one lumped "bad" label is not** (push-up any fault
+  0.571, like Mendeley push-up 0.62). Squat holds on unseen people (5/5). Push-up width and sway faults hold; depth and
+  hips drop below the bar on test (all 6 passed in group-CV): a front camera looks along the body, so depth and hip sag
+  are hard to see.
+- **Confound check:** push-up faults are uneven between regular and knee push-ups. A "variant only" baseline reaches
+  AUROC ≤ 0.73, while the detectors keep AUROC 0.78–1.00 *within* each variant in group-CV (`auroc_on_knees`,
+  `auroc_regular` in `results/qevd_form/push_up_cv.csv`), so they see the fault, not the variant.
+- **Explainable:** logistic-regression weights point at the matching measure, e.g. hand width −3.81 for "hands too
+  narrow", shoulder sway +3.85 for "side to side" (`results/qevd_form/*_weights.json`).
+- "Correct = no detector fires" scores only 0.592 (push-up) and 0.651 (squat): each detector's false alarms add up.
+
+### Deep form models: supporting and negative results (M16, validation only)
+The test split was spent in M11, so these are val-only (4 people) and labelled exploratory.
+
+| Mendeley good/bad, val macro-F1 (bar 0.70) | Push-up | Squat |
+|---|---|---|
+| Transformer (3 seeds) | 0.589 ± 0.060 | **0.736 ± 0.015** |
+| GRU (3 seeds) | 0.542 ± 0.014 | 0.705 ± 0.029 |
+| Best classical model (logistic regression, `results/classical_form/`) | 0.622 | 0.656 |
+| VAE trained on "good" windows only, AUROC (`results/vae/`) | 0.557 | 0.457 |
+| Majority class | 0.345 | 0.317 |
+
+- Push-up fails with every model. Per camera view (transformer): front 0.601, diagonal 0.569, side 0.474, so the view
+  is not the reason; the undefined "bad" label is.
+- The EC3D transformer (Task B above) transfers badly to MediaPipe skeletons on live video (it called a good front
+  squat "front bent" in 31 of 31 checks), because it was trained on EC3D's OpenPose skeletons.
+- The VAE on EC3D (planned in M16b) was not run: the time box ran out.
+
 ## Analysis (`notebooks/analysis.ipynb` → `results/figures/`)
 - **Overfitting:** the GRU and transformer reach ~100% train accuracy and their val loss rises after epoch 4–18, but val
   macro-F1 stays flat, so the best-val checkpoint is safe (`learning_curves_exercise.png`).
@@ -205,8 +304,18 @@ validation macro-F1 over 3 seeds is at least 0.70.
   side-view "bad" squat is shallower than the same person's "good" one in only 11 of 17 people
   (`mendeley_*.png/jpg`).
 
+## Demo (`demo/`)
+- `exercise_demo.py` (video file or `--webcam`): skeleton overlay, the predicted exercise and its confidence from the
+  last 4 s (60 frames, normalized like training). On a held-out squat video it calls all 52 of 52 windows "squat" at
+  54–56 fps on an M2 Max (speed varies per run): `python demo/exercise_demo.py --no-display --video "data/raw/Dataset
+  Exercise Quality-wise/squat/good/diagonal/subject_005_squat_good_diagonal.mp4"`.
+- `squat_demo.py` assumes squats: the fault and a feedback sentence from the EC3D checker. `--ec3d Vidit` replays the
+  held-out EC3D person (logistic regression: 28 of 31 reps right). `--webcam` is experimental: the EC3D models were
+  trained on OpenPose skeletons and transfer poorly to MediaPipe (see M16).
+- Bad landmarks show "step back", never a form verdict. There is no form verdict for the other 5 exercises.
+- Not built yet: a live push-up/squat check with the Qualcomm detectors (`plan.md` M17 step 7).
+
 ## Limitations
-_To be completed. Seen so far:_
 - Pose estimator failures: missing frames when the camera is too close and the body is cut off, and occasional wrong skeletons when bending over. The side view hides the far limbs.
 - About 5% of videos have a sudden skeleton jump with normal-looking confidence scores, which the junk-frame filter cannot catch. They are kept as is.
 - Labels are per video, so setup/rest frames at the start and end of a video carry the video's good/bad label.
@@ -217,6 +326,12 @@ _To be completed. Seen so far:_
   according to … execution quality (good or bad)": no list of faults, no labeler details, no agreement check.
 - EC3D has only 4 people, so each squat-checker result rests on 3 training people; its poses are rotated so the torso is always upright, so true forward lean can't be measured, and its mistakes were performed on instruction, so they may be more exaggerated than real ones.
 - Validation and test are 4 people each, so per-exercise numbers rest on about 24 videos and are noisy (about ±0.10).
+- **Qualcomm:** people are grouped by background, not by a real ID; one person filmed in two rooms could still be split
+  across folds. Tags describe instructions given to the performer and can contradict each other (squat "no obvious
+  issue" together with "shallow"); we chose which tags count as faults. 247 push-up clips (8%) were skipped for having
+  more than half their frames unusable, more often "shallow" ones (people close to the floor). Test positives are small
+  (16–86 clips per detector), so differences of about ±0.05 are noise. We used Parts 3 and 4 only.
+- The Qualcomm detectors judge a whole ~5 s clip; they have not been tested on live webcam windows.
 
 ## Related work
 - Bang & Park, "Workout Classification Using a CNN in Ensemble Learning", *Sensors* 2024: exercise classification
@@ -231,7 +346,8 @@ _To be completed. Seen so far:_
 Claude Code (Anthropic) was used throughout. The author reviewed all of it and can explain each part.
 - Planning: project plan (`plan.md`), course notes (`COURSE_NOTES.md`), project instructions (`CLAUDE.md`).
 - Environment setup: `requirements.txt` and the venv.
-- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines), `src/summarize.py`, `scripts/run_experiments.sh` and `scripts/run_ablations.sh` (multi-seed runs and the summary table), `src/ec3d.py` and `notebooks/analysis.ipynb` (all analysis figures), `src/evaluate.py` (test evaluation, video-level scores, confusion matrices), `tests/test_ec3d.py` (EC3D loading with a restricted unpickler, fault measures, leave-one-person-out evaluation, feedback sentences).
+- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines), `src/summarize.py`, `scripts/run_experiments.sh` and `scripts/run_ablations.sh` (multi-seed runs and the summary table), `src/ec3d.py` and `notebooks/analysis.ipynb` (all analysis figures), `src/evaluate.py` (test evaluation, video-level scores, confusion matrices), `tests/test_ec3d.py` (EC3D loading with a restricted unpickler, fault measures, leave-one-person-out evaluation, feedback sentences), the temporal CNN in `src/models.py` and `configs/exercise_cnn.yaml`, `demo/` (exercise and squat demos), the M16 form experiments (`src/classical_form.py`, `src/vae.py`, `tests/test_vae.py`, `scripts/run_form_deep.sh`, `scripts/run_pushup_views.sh`, the `form_*` configs), the Qualcomm pipeline (`src/qevd_labels.py`, `src/qevd_people.py`, `src/qevd_form.py`, `tests/test_qevd.py`, the `--every`/`--workers` options in `src/extract_keypoints.py`), and `presentation/build_deck.js` (the 3-slide numbers deck).
+- Qualcomm data handling: combining and extracting the split zip archives, proposing the tag-to-fault rule (the author approved it before any model saw the data), and choosing the background-thumbnail person grouping and its threshold from contact sheets.
 - Analysis: reading the figures and writing first-draft interpretations in the notebook, which the author checks against the plots.
 - Data inspection: checking the EC3D pickle's contents with `pickletools` before loading, and verifying what each EC3D label means from measurements.
 - Research: reading the dataset page, two papers and two online resources, and summarizing them for the related-work section and the reframe in `plan.md`.
