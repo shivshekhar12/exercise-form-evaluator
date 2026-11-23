@@ -12,8 +12,7 @@ and can form be judged from keypoints?
   people with any model we tried (deep or classical); the deep form experiments (Mendeley, EC3D, a VAE) are kept below
   as supporting and negative results.
 
-**Status:** everything in `plan.md` M0–M17 is done except the optional deep control on Qualcomm (M17 step 6) and the
-live Qualcomm form demo (M17 step 7). Both test splits (Mendeley and Qualcomm) have been used once and are spent.
+**Status:** everything in `plan.md` M0–M17 is done except the optional deep control on Qualcomm (M17 step 6). Both test splits (Mendeley and Qualcomm) have been used once and are spent.
 
 ## Data
 - **Mendeley Data: "A Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels"**, v2, CC BY 4.0. https://data.mendeley.com/datasets/kgbb3yn47p/2
@@ -108,6 +107,8 @@ python -m src.qevd_form --exercise push_up --test    # official test, ONCE (alre
 python demo/exercise_demo.py --video "data/raw/Dataset Exercise Quality-wise/squat/good/diagonal/subject_005_squat_good_diagonal.mp4"
 python demo/squat_demo.py --ec3d Vidit --checker logreg     # replay a held-out EC3D person with fault + feedback
 python demo/squat_demo.py --webcam --checker logreg         # live squat check (experimental, see Demo below)
+python -m src.qevd_form --exercise squat --save-detectors   # once: detectors that passed on test -> .joblib (also push_up)
+python demo/form_demo.py --webcam --exercise squat          # live Qualcomm form check (s / p switch exercise)
 ```
 
 ## Pose estimation
@@ -313,7 +314,16 @@ The test split was spent in M11, so these are val-only (4 people) and labelled e
   held-out EC3D person (logistic regression: 28 of 31 reps right). `--webcam` is experimental: the EC3D models were
   trained on OpenPose skeletons and transfer poorly to MediaPipe (see M16).
 - Bad landmarks show "step back", never a form verdict. There is no form verdict for the other 5 exercises.
-- Not built yet: a live push-up/squat check with the Qualcomm detectors (`plan.md` M17 step 7).
+- `form_demo.py` (video file or `--webcam`, `--exercise squat|push_up`, keys s/p switch live): the Qualcomm
+  detectors that passed the official test (all 5 squat faults; push-up hands too wide, hands too narrow, side to
+  side). Every second it takes the last 5 s of keypoints at 15 fps (= one Qualcomm clip), computes the training
+  features with the same function (`src/qevd_form.keypoint_features`), and shows a cue for each fault whose
+  probability, averaged over the last 3 checks, is above 0.5. A motion gate (knee or elbow angle range, set so 96% /
+  94% of Qualcomm training clips pass: `--gate-stats`) withholds a verdict when nobody is exercising. "No fault
+  detected" is not "correct form".
+  - The live code path gives the same yes/no as the offline pipeline on 93–100% of 40 official-test clips per detector
+    (`python demo/form_demo.py --qevd-check 40`; this compares two pipelines, not predictions with labels).
+  - Camera: front view, whole body in frame (squat ~2.5 m back; push-up camera low, in front of the head).
 
 ## Limitations
 - Pose estimator failures: missing frames when the camera is too close and the body is cut off, and occasional wrong skeletons when bending over. The side view hides the far limbs.
@@ -331,7 +341,7 @@ The test split was spent in M11, so these are val-only (4 people) and labelled e
   issue" together with "shallow"); we chose which tags count as faults. 247 push-up clips (8%) were skipped for having
   more than half their frames unusable, more often "shallow" ones (people close to the floor). Test positives are small
   (16–86 clips per detector), so differences of about ±0.05 are noise. We used Parts 3 and 4 only.
-- The Qualcomm detectors judge a whole ~5 s clip; they have not been tested on live webcam windows.
+- The Qualcomm detectors were trained on whole ~5 s clips filmed from the floor; the live demo uses a sliding 5 s window from whatever camera height the user has, so live answers are less reliable than the test numbers.
 
 ## Related work
 - Bang & Park, "Workout Classification Using a CNN in Ensemble Learning", *Sensors* 2024: exercise classification
@@ -346,7 +356,7 @@ The test split was spent in M11, so these are val-only (4 people) and labelled e
 Claude Code (Anthropic) was used throughout. The author reviewed all of it and can explain each part.
 - Planning: project plan (`plan.md`), course notes (`COURSE_NOTES.md`), project instructions (`CLAUDE.md`).
 - Environment setup: `requirements.txt` and the venv.
-- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines), `src/summarize.py`, `scripts/run_experiments.sh` and `scripts/run_ablations.sh` (multi-seed runs and the summary table), `src/ec3d.py` and `notebooks/analysis.ipynb` (all analysis figures), `src/evaluate.py` (test evaluation, video-level scores, confusion matrices), `tests/test_ec3d.py` (EC3D loading with a restricted unpickler, fault measures, leave-one-person-out evaluation, feedback sentences), the temporal CNN in `src/models.py` and `configs/exercise_cnn.yaml`, `demo/` (exercise and squat demos), the M16 form experiments (`src/classical_form.py`, `src/vae.py`, `tests/test_vae.py`, `scripts/run_form_deep.sh`, `scripts/run_pushup_views.sh`, the `form_*` configs), the Qualcomm pipeline (`src/qevd_labels.py`, `src/qevd_people.py`, `src/qevd_form.py`, `tests/test_qevd.py`, the `--every`/`--workers` options in `src/extract_keypoints.py`), and `presentation/build_deck.js` (the 3-slide numbers deck).
+- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines), `src/summarize.py`, `scripts/run_experiments.sh` and `scripts/run_ablations.sh` (multi-seed runs and the summary table), `src/ec3d.py` and `notebooks/analysis.ipynb` (all analysis figures), `src/evaluate.py` (test evaluation, video-level scores, confusion matrices), `tests/test_ec3d.py` (EC3D loading with a restricted unpickler, fault measures, leave-one-person-out evaluation, feedback sentences), the temporal CNN in `src/models.py` and `configs/exercise_cnn.yaml`, `demo/` (exercise, squat and Qualcomm form demos), the M16 form experiments (`src/classical_form.py`, `src/vae.py`, `tests/test_vae.py`, `scripts/run_form_deep.sh`, `scripts/run_pushup_views.sh`, the `form_*` configs), the Qualcomm pipeline (`src/qevd_labels.py`, `src/qevd_people.py`, `src/qevd_form.py`, `tests/test_qevd.py`, the `--every`/`--workers` options in `src/extract_keypoints.py`), and `presentation/build_deck.js` (the 3-slide numbers deck).
 - Qualcomm data handling: combining and extracting the split zip archives, proposing the tag-to-fault rule (the author approved it before any model saw the data), and choosing the background-thumbnail person grouping and its threshold from contact sheets.
 - Analysis: reading the figures and writing first-draft interpretations in the notebook, which the author checks against the plots.
 - Data inspection: checking the EC3D pickle's contents with `pickletools` before loading, and verifying what each EC3D label means from measurements.

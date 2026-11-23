@@ -4,6 +4,7 @@ Usage:
     python -m src.qevd_form --exercise push_up        # group cross-validation on the official TRAIN clips
     python -m src.qevd_form --exercise squat
     python -m src.qevd_form --exercise squat --test   # ONCE at the end: train on all train clips, score the official test
+    python -m src.qevd_form --exercise squat --save-detectors   # the detectors that passed on test -> .joblib for the demo
 
 One clip (~5 s) = one sample. Every clip gets the same hand-made features, then one YES/NO DETECTOR per fault
 ("too shallow?", "hands too wide?", ...) plus one for "any fault". A clip is "correct" when no detector fires.
@@ -32,6 +33,7 @@ import json
 import warnings
 from pathlib import Path
 
+import joblib
 import numpy as np
 import pandas as pd
 from sklearn.base import clone
@@ -89,20 +91,26 @@ def measures(xyz):
     }
 
 
-def clip_features(row):
-    """One index row -> dict of features, or None if MediaPipe never found the person."""
-    keypoints = np.load(KEYPOINTS / f"{row.video_id}.npy")                          # (F, 33, 4)
+def keypoint_features(keypoints, width, height):
+    """keypoints: (F, 33, 4) MediaPipe output of one clip (NaN = no person) -> dict of features, or None if the person
+    is missing in more than half the frames. Used for the cached Qualcomm clips AND by demo/form_demo.py (live)."""
     keypoints = mark_junk(keypoints)
     if np.isnan(keypoints[:, :, 0]).all(axis=1).mean() > 0.5:                       # more than half the frames empty
         return None
     xyz = fill_missing(keypoints[:, :, :3])                                         # (F, 33, 3)
     raw = xyz.copy()
-    raw[:, :, 0] *= row.width / row.height                                          # same aspect fix as normalize()
-    raw[:, :, 2] *= row.width / row.height
-    seq = normalize(xyz, row.width, row.height).reshape(len(xyz), -1)               # (F, 99)
+    raw[:, :, 0] *= width / height                                                  # same aspect fix as normalize()
+    raw[:, :, 2] *= width / height
+    seq = normalize(xyz, width, height).reshape(len(xyz), -1)                       # (F, 99)
     feats = form_features(resample(seq, T))                                         # angle + body-line statistics
     feats.update(measures(raw))
     return feats
+
+
+def clip_features(row):
+    """One index row -> dict of features, or None if MediaPipe never found the person."""
+    keypoints = np.load(KEYPOINTS / f"{row.video_id}.npy")                          # (F, 33, 4)
+    return keypoint_features(keypoints, row.width, row.height)
 
 
 def load(exercise):
@@ -231,13 +239,35 @@ def test_once(table, columns, exercise, cv):
     return pd.DataFrame(rows)
 
 
+def save_detectors(table, columns, exercise):
+    """For the live demo: the detectors that PASSED the official test (macro-F1 >= 0.70), refit exactly as in
+    test_once (same model, same settings, same train clips), saved to results/qevd_form/<exercise>_detectors.joblib.
+    No new scoring happens here, so the spent test split is not used again."""
+    test = pd.read_csv(OUT_DIR / f"{exercise}_test.csv")
+    passed = test[test["detector"].isin(list(FAULTS[exercise])) & (test["macro_f1"] >= 0.70)]
+    train = table[table["split"] == "train"]
+    detectors = {}
+    for r in passed.itertuples():
+        detectors[r.detector] = make_models()[r.model].fit(train[columns], train[r.detector])
+        print(f"  {r.detector:18s} {r.model:20s} test macro-F1 {r.macro_f1:.3f}")
+    path = OUT_DIR / f"{exercise}_detectors.joblib"
+    joblib.dump({"exercise": exercise, "columns": columns, "detectors": detectors,
+                 "test_macro_f1": dict(zip(passed["detector"], passed["macro_f1"]))}, path)
+    print(f"wrote {path} ({len(detectors)} detectors; the others did not pass on test and are not shown live)")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--exercise", required=True, choices=list(FAULTS))
     parser.add_argument("--test", action="store_true", help="the ONE final run on the official test split")
+    parser.add_argument("--save-detectors", action="store_true",
+                        help="refit the detectors that passed on test and save them for demo/form_demo.py")
     args = parser.parse_args()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     table, columns = load(args.exercise)
+    if args.save_detectors:
+        save_detectors(table, columns, args.exercise)
+        return
 
     print("\ngroup 5-fold cross-validation on the official TRAIN clips (bar: macro-F1 >= 0.70)")
     cv = cross_validate(table, columns, args.exercise)

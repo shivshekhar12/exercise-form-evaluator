@@ -32,3 +32,5 @@ results/*.log
 
 # PowerPoint lock files
 ~$*
+# fitted Qualcomm detectors (refit with python -m src.qevd_form --exercise X --save-detectors)
+results/qevd_form/*.joblib

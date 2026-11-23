@@ -513,6 +513,12 @@ Data in hand: Parts 3 + 4 = 7,128 clips (push-up 4,344 incl. 338 official test, 
   view: the camera looks along the body) drop below the bar on test. Test positives are small (16-86 per detector), so +-0.05 is noise.
   `tests/test_qevd.py` (label parsing + measures on a synthetic skeleton): 45/45 tests pass.
 - **Main finding:** named faults are learnable from keypoints with classical ML (11/11 detectors pass); a single lumped "bad" label is not
+- **Step 7 demo ✅ 2026-11-23** (built while the student was away, best-guess choices): `demo/form_demo.py` (new tool, squat_demo.py unchanged).
+  `python -m src.qevd_form --exercise X --save-detectors` refits exactly the detectors that passed on test (same model, train clips) -> .joblib
+  (gitignored). Live: last 5 s at 15 fps, `keypoint_features` (refactored out of `clip_features`, same code), mean P over 3 checks > 0.5.
+  Motion gate from `--gate-stats` (5th percentile of train clips: knees 17.1, elbows 36.7 -> gates 15 / 35). `--qevd-check 40`: live vs offline
+  yes/no agreement 0.93-1.00 per detector. Mendeley front squats (no labels used): subject 3 bad -> "shallow" 14/28 checks (the student saw
+  "not deep enough"), subject 24 bad -> feet too narrow 25/25 ("stance moved"), good clips 0-5 alarms in 28 checks. Webcam not yet tried live.
   (push-up), which is the Mendeley failure reproduced on new data.
 
 **17a · Data (needs the finished download).**
