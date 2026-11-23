@@ -39,14 +39,12 @@ const C = pres.SchemeColor;
 // ---------- layouts ----------
 const titleBox = { x: 0.4, y: 0.25, w: 9.2, h: 0.55 };
 const msgBox = { x: 0.4, y: 0.8, w: 9.2, h: 0.4 };
-const FOOTER = "CS 462 · Exercise recognition + form check";
 pres.defineSlideMaster({
   title: "CONTENT",
   background: { color: C.background1 },
   objects: [
     { placeholder: { options: { name: "title", type: "title", ...titleBox, fontSize: 28, bold: true, color: C.text1, margin: 0, valign: "top", align: "left" }, text: "" } },
     { placeholder: { options: { name: "body", type: "body", ...msgBox, fontSize: 14, color: C.accent5, margin: 0, valign: "top", align: "left" }, text: "" } },
-    { text: { text: FOOTER, options: { x: 0.4, y: 5.3, w: 4, h: 0.2, fontSize: 9, color: C.accent3, margin: 0 } } },
   ],
   slideNumber: { x: 9.2, y: 5.3, w: 0.4, h: 0.2, fontSize: 9, color: C.accent3, align: "right" },
 });
@@ -56,7 +54,6 @@ pres.defineSlideMaster({
   objects: [
     { placeholder: { options: { name: "title", type: "title", ...titleBox, fontSize: 28, bold: true, color: C.background1, margin: 0, valign: "top", align: "left" }, text: "" } },
     { placeholder: { options: { name: "body", type: "body", ...msgBox, fontSize: 14, color: C.accent6, margin: 0, valign: "top", align: "left" }, text: "" } },
-    { text: { text: FOOTER, options: { x: 0.4, y: 5.3, w: 4, h: 0.2, fontSize: 9, color: C.accent3, margin: 0 } } },
   ],
   slideNumber: { x: 9.2, y: 5.3, w: 0.4, h: 0.2, fontSize: 9, color: C.accent3, align: "right" },
 });
