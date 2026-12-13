@@ -1,4 +1,4 @@
-"""The three classifiers we compare. Every one maps a window of keypoints to class logits.
+"""The four classifiers we compare. Every one maps a window of keypoints to class logits.
 
 Input:  x of shape (B, T, D)  B = batch size, T = frames per window (60), D = 33 landmarks * 3 = 99
 Output: logits of shape (B, C) C = 7 exercises (task A) or 2 form labels (task B)

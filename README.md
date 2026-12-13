@@ -297,7 +297,7 @@ The test split was spent in M11, so these are val-only (4 people) and labelled e
   line up with the bottom of the rep (correlation with the key joint angle between -0.21 and +0.38, varying by
   exercise). It recognizes poses more than timing, consistent with the MLP being only ~2 points behind
   (`attention_per_exercise.png`, `attention_confusions.png`, `attention_stats.csv`).
-- **Mistakes:** 10 of 161 test videos are wrong for the GRU, 7 of them tricep extension ↔ shoulder press, from 3 people.
+- **Mistakes:** 10 of 161 test videos are wrong for the GRU (the seed with the best validation score), all from 3 people. 7 of them are tricep extension ↔ shoulder press, from 2 of those people.
   The most confident one is a "bad" bent-over row done almost upright, which looks like a bicep curl (`worst_*.jpg`).
 - **Missing landmarks don't explain errors** (per-video correlation 0.03); the side view does: the far limbs are
   hidden and guessed (`dropped_vs_error.png`).
@@ -351,8 +351,8 @@ The test split was spent in M11, so these are val-only (4 people) and labelled e
 - The Qualcomm detectors were trained on whole ~5 s clips filmed from the floor; the live demo uses a sliding 5 s window from whatever camera height the user has, so live answers are less reliable than the test numbers.
 
 ## Related work
-- Bang & Park, "Workout Classification Using a CNN in Ensemble Learning", *Sensors* 2024: exercise classification
-  (10 classes) from MediaPipe landmarks + joint angles, mostly avatar video; no form labels, no subject-wise split.
+- Bang & Park, "Workout Classification Using a Convolutional Neural Network in Ensemble Learning", *Sensors* 2024: exercise classification
+  (10 classes, one 1D CNN with soft voting over frames) from MediaPipe landmarks + joint angles, mostly avatar video; no form labels, no subject-wise split.
 - Riccio, "Real-Time Fitness Exercise Classification and Counting from Video Frames", arXiv 2411.11548, 2024: BiLSTM
   on landmarks + angles, 4 exercises; 0.88 accuracy on separately recorded gym video; no form labels; the split is not
   described as subject-wise.
