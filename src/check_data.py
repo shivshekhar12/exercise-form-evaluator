@@ -1,4 +1,4 @@
-"""Data quality checks: recomputes every data number quoted in README.md, plan.md and CLAUDE.md.
+"""Data quality checks: recomputes every data number quoted in README.md and plan.md.
 
 Usage:
     python -m src.check_data [--index data/index.csv] [--keypoints data/keypoints]
@@ -19,7 +19,7 @@ import time
 import numpy as np
 import pandas as pd
 
-from src.preprocess import (BODY, L_HIP, L_SHOULDER, MAX_COORD, MIN_COORD, MIN_MEAN_VISIBILITY, R_HIP,
+from src.preprocess import (L_HIP, L_SHOULDER, MAX_COORD, MIN_COORD, MIN_MEAN_VISIBILITY, R_HIP,
                             R_SHOULDER, fill_missing, mark_junk, normalize, prepare, windows)
 
 JUMP_THRESHOLD = 0.2  # hip midpoint moving > 20% of the image in one frame = implausible

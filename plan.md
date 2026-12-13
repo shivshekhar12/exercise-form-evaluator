@@ -1,5 +1,7 @@
 # Implementation Plan: Exercise Form Evaluator (CS 462)
 
+> **Note for readers of the submission:** this is the working log, kept as written. `CLAUDE.md` (instructions for Claude Code) and `COURSE_NOTES.md` (the author's lecture notes), mentioned below, were working files and are not included. Their project description is in `README.md`, and how to run things is in `RUNNING.md`.
+
 ## Context
 There is no `project.md`. The project spec is the "Project" section of `DL/CLAUDE.md`, plus the lecture map in `DL/COURSE_NOTES.md` §12.
 The goal is an individual CS 462 project, presented Nov 20/25 and graded on technical depth, evaluation and reproducibility, novelty, and live explanation.

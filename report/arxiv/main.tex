@@ -1,0 +1,616 @@
+% arXiv-style version of the final report. Build: cd report/arxiv && tectonic main.tex
+% Same text and numbers as report/build_report.js (the regular version); every number traces to README.md,
+% plan.md or results/*.csv (see report/CLAUDE.md).
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[font=small,labelfont=bf,labelsep=colon]{caption}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage{url}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{2.2ex plus .5ex}{1.1ex}
+\titlespacing*{\subsection}{0pt}{1.6ex plus .4ex}{0.8ex}
+\graphicspath{{../figures/}{../../results/figures/}{../../results/test/}}
+\setlength{\parskip}{0.35em}
+\renewcommand{\floatpagefraction}{0.8}
+
+\title{\textbf{Recognizing Exercises and Checking Form from Pose Keypoints:}\\[2pt]
+\large How Far Sequence Models Generalize to Unseen People and Camera Views,\\ and Why Form Labels Matter More than Form Models}
+\author{Shiv Shekhar\\
+Department of Computer Science, Rutgers University\\
+\small CS 462 Deep Learning, Fall 2026 (Prof.\ Chengzhi Mao)\\
+\small \url{https://github.com/shivshekhar12/exercise-form-evaluator}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Between a trainer watching a lifter in an ancient Greek wrestling school and a phone propped against a water bottle in a living room lies the whole problem this project tries to close. I ask two questions. First, can a sequence model recognize which of seven exercises a person is doing from body keypoints alone, on people and camera angles it has never seen? Second, can the same keypoints tell whether the exercise is being done correctly? We extract 33 body landmarks per frame with a frozen MediaPipe pose estimator, normalize them, and train four classifiers, an MLP, a GRU, a transformer, and a temporal CNN, on 4 second windows cut from 975 deduplicated videos of 26 people, split strictly by person. On four held-out test people, evaluated exactly once, the networks reach 0.917 to 0.941 window macro-F1, against 0.877 for a logistic-regression baseline and 0.040 for the majority class. Recognition transfers across people but not across every camera angle: a GRU that never saw the side view scores 0.52 on it, down from 0.90. Form is a different story. The dataset's good/bad labels are undefined, and every model we tried, deep or classical, stays near chance on new people, because ``bad'' turns out to mean a different mistake for each person. When the faults are named, as in the EC3D and Qualcomm QEVD-FIT-300K datasets, simple classifiers on interpretable measurements catch them on unseen people: all five squat faults and three of six push-up faults pass a bar fixed before testing. The limit on form checking in this project was never the model. It was the definition of the label.
+\end{abstract}
+
+% ======================================================================
+\section{Introduction}
+
+The way people learn to exercise has barely changed in two and a half thousand years. A \emph{paidotribes}, the trainer who coached athletes in the Greek palaestra, watched a body move and corrected it. A personal trainer in a modern gym does the same thing with a hand on the lower back and two words, ``go lower.'' The feedback is visual, immediate, and specific, and it is also expensive and scarce. Most people who exercise today do so alone, and the only thing watching them, increasingly, is a phone camera.
+
+This project asks whether that camera can do part of the trainer's job. The question has two halves. The first half is recognition: given a few seconds of video, which exercise is the person doing? The second half is form: is the exercise being done correctly, and if not, what should change? Both halves have to work on \textbf{people the system has never seen}, from \textbf{camera angles it may not have been trained on}, because that is the only setting in which a real product would ever run. A model that recognizes the twenty people in its training set and nobody else is a memorization exercise, not a tool.
+
+Our approach turns video into a skeleton before any learning happens. A pretrained pose estimator, MediaPipe Pose~\cite{bazarevsky2020blazepose}, reads each frame and returns 33 body landmarks, meaning the 3D positions of joints such as shoulders, elbows, hips, knees, and ankles. We treat this estimator as a fixed feature extractor and do not train it. Our contribution starts after it: cleaning and normalizing the keypoints, cutting them into fixed-length windows, and comparing four sequence classifiers drawn from the course~\cite{mao2026lectures}, an MLP, a GRU~\cite{cho2014gru}, a transformer encoder~\cite{vaswani2017attention}, and a temporal CNN with residual blocks~\cite{he2016resnet}. Every experiment splits the data by person, every reported number is a mean over three seeds, and the test people were scored exactly once.
+
+The project did not end where it started. The original plan made form the headline: one model, seven exercises, a good/bad verdict on every rep. Recognition worked almost immediately. Form did not, with any model, and the reason it failed turned into the most interesting finding of the semester. The dataset's ``bad'' label has no definition, and watching the videos side by side showed that each person's ``bad'' set contains a different mistake. Once the faults were named, using two other datasets that define them, simple classifiers detected them on new people.
+
+The project makes five contributions. First, it compares four architectures for exercise recognition under a strict person-wise split and a single test run, reaching 0.94 window macro-F1 and 0.95 video macro-F1 on four unseen people (Section~\ref{sec:results}). Second, it measures cross-view generalization directly by holding out a camera view, and finds that the front and diagonal views transfer to each other while the side view does not (Section~\ref{sec:views}). Third, it audits the dataset and removes 67 byte-identical duplicate videos filed under conflicting labels (Section~\ref{sec:data}). Fourth, it gives an evidence-backed account of why undefined form labels cannot be learned (Section~\ref{sec:form1}). Finally, it builds named-fault detectors on two datasets that work on unseen people, and wires the recognizer and the detectors into a live webcam demo (Sections~\ref{sec:form2} and~\ref{sec:demo}).
+
+% ======================================================================
+\section{Why This Matters}
+\label{sec:why}
+
+The most direct use of this work is access. A personal trainer costs money and time that most people do not have, while almost everyone carries a camera. Because the whole system runs on keypoints from a single ordinary camera, it needs no wearable sensors, no depth camera, and no special room. The models themselves are tiny, between 43,000 and 188,000 parameters, and the recognition demo runs at 54 to 56 frames per second on a laptop, faster than the 15 fps video it reads. A system of this size fits on a phone.
+
+The keypoint design also matters for privacy. What the classifiers see is 99 numbers per frame, the normalized coordinates of a skeleton, not the face, the clothing, or the room. In a deployed product, the pose estimator can run on the device and nothing but posture ever needs to leave it. The same design keeps the models honest: a classifier that only sees joints cannot cheat by recognizing a gym's wallpaper or a person's shirt.
+
+There are several concrete applications. First, automatic workout logging, where an app records which exercise was done and for how long without the user tapping anything. Second, home exercise programs, such as physical therapy routines prescribed after an injury, where a patient does the same movements alone for weeks and a recognizer could at least confirm that the prescribed exercise was performed. Third, coaching apps that give a short, specific cue (``feet too wide,'' ``hands too narrow'') instead of a vague score. Fourth, gym equipment and smart mirrors, which already contain cameras and only lack a model that works on whoever walks up.
+
+The cross-person and cross-view results are what make these applications plausible or not. A product meets new users and new camera placements every day. The finding that a model trained without side-view footage collapses on it tells a product team exactly which data to collect before launch, which is worth more than another point of accuracy on a familiar view.
+
+The form results carry a lesson that reaches beyond fitness. A label such as ``bad form'' with no definition behind it cannot be learned, no matter how large the model, because it does not describe one thing. The same model class succeeded as soon as the label named one fault. For anyone collecting data for movement assessment, in sport, rehabilitation, or ergonomics, the practical advice is simple: name the faults when you label the data. That costs nothing at labeling time and decides whether the dataset is usable at all.
+
+It is worth stating the boundary plainly. This is a course project, not a medical device. The detectors say when they see a named fault, and ``no fault detected'' is not the same as ``correct form.'' The demo says ``step back'' when the body is not fully visible, rather than give a verdict it cannot support.
+
+% ======================================================================
+\section{Related Work}
+
+Exercise recognition from pose keypoints is an active but loosely evaluated area. Bang and Park~\cite{bang2024workout} classify ten workouts from MediaPipe landmarks and joint angles with an ensemble of 1D CNNs, trained mostly on avatar-rendered video, with no form labels and no subject-wise split. Riccio~\cite{riccio2024realtime} uses a bidirectional LSTM on landmarks plus joint angles for four exercises and reports 0.88 accuracy on separately recorded gym video, without describing the split as subject-wise. Good-GYM~\cite{goodgym}, a popular open-source project, counts repetitions with one joint angle and two thresholds per exercise, after the user picks the exercise by hand, and has no form model at all.
+
+Form assessment with defined faults is rarer. Zhao et al.~\cite{zhao2022ec3d} introduce EC3D, a 3D-pose dataset of squats, lunges, and planks with named mistakes performed on instruction, and train a graph network to classify the mistake and generate a corrected pose. It has four people, which makes it an excellent test of whether a model generalizes across people and a poor source of training data. Panchal et al.~\cite{panchal2024qevd} release QEVD-FIT-300K, a large dataset of short home-workout clips built for live fitness coaching, in which each clip carries tags such as ``pushups (on knees), shallow.''
+
+None of the recognition papers above evaluates on people held out from training, and none of the form work reports what happens when the form label is undefined. This project sits in that gap. It compares four architectures under a strict person-wise split, tests unseen camera views directly, and contrasts an undefined good/bad label with named faults on the same exercises.
+
+% ======================================================================
+\section{Data}
+\label{sec:data}
+
+Table~\ref{tab:datasets} summarizes the three datasets and how each is used.
+
+\begin{table}[t]
+\centering
+\caption{The three datasets. $^{*}$Qualcomm has no person IDs, so people are approximated by grouping clips by their recording background (Section~\ref{sec:qevd}).}
+\label{tab:datasets}
+\small
+\begin{tabular}{@{}L{3.6cm}cL{2.6cm}L{3.2cm}L{3.2cm}@{}}
+\toprule
+Dataset & People & Samples & Labels & Used for \\
+\midrule
+Mendeley~\cite{mendeley2024} (7 exercises, 3 views) & 26 & 975 videos (12,510 windows) & exercise + undefined good/bad & recognition, form contrast \\
+EC3D~\cite{zhao2022ec3d} (squat, 3D poses) & 4 & 132 reps & correct + 4 named mistakes & squat form, leave-one-person-out \\
+QEVD-FIT-300K~\cite{panchal2024qevd} & 944$^{*}$ & 5,599 clips & named fault tags & push-up and squat detectors \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Mendeley multi-view exercise videos}
+
+The primary dataset is ``A Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels''~\cite{mendeley2024}, published on Mendeley Data under a CC BY 4.0 license. It covers seven exercises, push-up, squat, bicep curl, overhead tricep extension, bent-over row (filed as ``back''), standing dumbbell side bend (filed as ``abs''), and shoulder press, performed by 24 to 26 people each, 26 people in total. Every set was filmed with a phone from three angles at once, front, side, and diagonal (Figure~\ref{fig:views}), at 15 fps. A typical video is about 30 seconds long and holds 5 to 10 repetitions under a single label, good or bad, and the labels are balanced within every exercise and view. Faces are blurred, and the gym backgrounds often contain other people.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.82\linewidth]{views.jpg}
+\caption{The same squat filmed from the three Mendeley camera views (front, diagonal, side), with the MediaPipe skeleton drawn on top. The side view stacks the left and right limbs on top of each other, which matters in Section~\ref{sec:views}.}
+\label{fig:views}
+\end{figure}
+
+Before training anything, we audited the files, and the audit changed the dataset. The folder holds 1,042 videos but only 1,008 unique files. Hashing every file found 33 groups of byte-identical videos, 67 videos in total, filed under different metadata. In 21 groups, the same clip appears as both good and bad. In 6 groups it appears as two different exercises, and in 10 groups under two different subject IDs. Two of those subject pairs straddled our original split, so a test person shared footage with a training person, which would have leaked the test set. Because every duplicate pair disagrees on some label and there is no way to know which copy is right, we drop \emph{every} copy. The remaining 975 videos are the dataset for every experiment in this paper.
+
+\subsection{EC3D}
+
+The second dataset is EC3D~\cite{zhao2022ec3d}, used only for squats. It has 132 squat repetitions from 4 people, each labeled as correct or one of four named mistakes: feet too wide, knees inward, not low enough, and front bent. The people performed each mistake on instruction, so the label says exactly what is wrong. The skeletons are 3D poses triangulated from four cameras, shipped as a pickle file, which we inspected with \texttt{pickletools} before loading because pickle files can execute code. Nine repetitions carry an undocumented label and are dropped, which leaves exactly the paper's count of 132. No license is stated, so we use it for evaluation only.
+
+\subsection{Qualcomm QEVD-FIT-300K}
+
+The third dataset is QEVD-FIT-300K~\cite{panchal2024qevd}, a research dataset of about 298,000 short home-workout clips covering 193 exercise names. Only two of our seven exercises appear in it, push-up (including push-ups on the knees) and squat, so we use it for form only. Its clips are about 5 seconds long, filmed from a camera on the floor in front of the person, and each carries tags such as ``shallow,'' ``hands too wide,'' or ``no obvious issue.'' We used two of its four archive parts, 7,128 push-up and squat clips including the entire official test split, of which 5,599 remain after removing clips that are not an attempt at the exercise (resting, out of frame, and similar). The dataset has no person IDs, which Section~\ref{sec:qevd} addresses.
+
+% ======================================================================
+\section{From Video to Keypoints}
+\label{sec:pipeline}
+
+The pipeline in Figure~\ref{fig:pipeline} turns a video into a stack of short, normalized skeleton sequences. Its first step is MediaPipe's PoseLandmarker~\cite{bazarevsky2020blazepose}, a pretrained network that returns, for every frame, 33 landmarks with an $x$ and $y$ position (as a fraction of the image width and height), a relative depth $z$, and a visibility score. We ran it once over all 1,042 videos, about 7.5 seconds per video, and cached the result as one array of shape $(F, 33, 4)$ per video, where $F$ is the number of frames. Everything after this step reads small files and trains in minutes.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{pipeline.png}
+\caption{The full pipeline. Grey steps are fixed, blue steps are the deep learning part of the project (exercise recognition), and orange steps are the classical form detectors for push-up and squat. Shapes are (frames, landmarks, values) and (windows, frames, features).}
+\label{fig:pipeline}
+\end{figure}
+
+Pose estimation is not perfect, and we measured how often it fails. MediaPipe found no person in 1.0\% of front-view frames, 1.6\% of diagonal frames, and 2.9\% of side-view frames, so the side view is the hardest. Sixteen videos lose more than 20\% of their frames and two lose more than half, mostly when the camera is so close that the body is cut off. Bending over occasionally produces a wrong skeleton, and setup and rest frames at the start and end of a video carry the video's label even though no exercise is happening.
+
+\paragraph{Preprocessing.} Preprocessing runs five steps in order. First, a junk filter discards frames where MediaPipe returned a pose that is clearly garbage, meaning the mean visibility of the twelve body landmarks is below 0.5 or a body landmark lies far outside the image. This removes 0.39\% of frames. Second, missing frames are filled by linear interpolation. Third, $x$ and $z$ are multiplied by the image's width-to-height ratio, because MediaPipe measures $x$ as a fraction of the width and $y$ as a fraction of the height. Fourth, every frame is translated so the midpoint of the hips sits at the origin, which removes where the person stands. Finally, every coordinate is divided by the person's torso length, the distance from the hip midpoint to the shoulder midpoint, which removes how far the person is from the camera.
+
+Two choices in that last step deserve a reason. The torso length is measured in 3D, using $z$, because in a front-view push-up the torso points straight at the camera and its 2D length is almost zero, which in an early version blew coordinates up to 70 torso lengths. And it is measured once per video, as the median over frames, because a per-frame scale would cancel real motion, such as the torso looking shorter as a person bends forward into a row. The result is $33 \times 3 = 99$ numbers per frame, and a video becomes an array of shape $(F, 99)$.
+
+\paragraph{Windows.} Videos hold many repetitions under one label, so we cut them into windows of $T = 60$ frames, 4 seconds at 15 fps, with 50\% overlap. Each window inherits its video's label, and a video-level prediction averages the logits of all its windows. This avoids building a repetition segmenter, at the cost of some windows containing setup or rest. The 975 videos give 12,510 windows, and a training batch has shape $(B, 60, 99)$.
+
+\paragraph{Augmentation.} Training windows are augmented in three ways. Mirroring flips the skeleton left to right, which requires negating $x$ \emph{and} swapping the left and right landmark indices, because otherwise a mirrored left wrist would still be labeled as the left wrist and the model would see an anatomically impossible body. Gaussian jitter adds small noise to every coordinate, imitating pose-estimator noise. Time-stretching resamples the window to between 0.8 and 1.2 times its speed.
+
+% ======================================================================
+\section{Models}
+\label{sec:models}
+
+All four models take a window $x \in \mathbb{R}^{B \times 60 \times 99}$ and return raw logits in $\mathbb{R}^{B \times 7}$. They differ in how they treat time, and that difference is the point of the comparison. Figure~\ref{fig:arch} shows each architecture with its tensor shapes, and Table~\ref{tab:models} lists their sizes.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{architectures.png}
+\caption{The four classifiers with the tensor shape after every layer ($B$ = batch size). All four end in 7 logits, and the cross-entropy loss applies the softmax itself.}
+\label{fig:arch}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Model sizes (parameter counts from \texttt{count\_parameters} in \texttt{src/models.py}).}
+\label{tab:models}
+\small
+\begin{tabular}{@{}lllr@{}}
+\toprule
+Model & Lecture & How it treats time & Parameters \\
+\midrule
+MLP (2 hidden layers, 128) & 3 & ignores order (mean + max pooling) & 42,887 \\
+GRU (2 layers, 128 units) & 6 & reads frames in order, hidden state & 187,911 \\
+Transformer (2 layers, 4 heads, $d=64$) & 7 & every frame attends to every frame & 73,799 \\
+Temporal CNN (2 residual blocks) & 4--5 & local filters slid along time & 115,015 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{MLP.} The MLP is the control. It pools each of the 99 features over time, taking both the mean and the maximum, concatenates them into a vector of 198 numbers, and passes that through two hidden layers of 128 units with ReLU and dropout. Pooling throws away the order of the frames, so the MLP cannot tell going down from coming up. If it does almost as well as the sequence models, then the order of frames is not carrying much of the signal.
+
+\paragraph{GRU.} The GRU reads the 60 frames in order and keeps a hidden state that summarizes everything seen so far. Its core is the update
+\begin{equation}
+H_t = Z_t \odot H_{t-1} + (1 - Z_t) \odot \tilde{H}_t,
+\end{equation}
+where $Z_t \in (0,1)$ is the learned update gate and $\tilde{H}_t$ is the candidate state computed from the current frame and a reset-gated view of the past. When $Z_t$ is close to 1, the old state passes through almost untouched, which gives gradients a shortcut through time and keeps them from vanishing over 60 steps. We stack two GRU layers of 128 units, take the top layer's hidden state after the last frame, of shape $(B, 128)$, and map it to 7 logits. Gradients are clipped to a norm of 1.0.
+
+\paragraph{Transformer.} The transformer embeds every frame with a linear layer from 99 to $d = 64$ dimensions and adds a sinusoidal positional encoding,
+\begin{equation}
+P_{t,2j} = \sin(t\, w_j), \quad P_{t,2j+1} = \cos(t\, w_j), \quad w_j = 10000^{-2j/d},
+\end{equation}
+which is necessary because self-attention on its own is permutation equivariant and would treat the 60 frames as an unordered set. Two encoder layers follow, each computing four-head self-attention,
+\begin{equation}
+\operatorname{Attention}(Q, K, V) = \operatorname{softmax}\!\left(\frac{QK^{\top}}{\sqrt{d_k}}\right) V,
+\end{equation}
+followed by a feed-forward network, with a residual connection and LayerNorm around each part. We wrote the encoder layer ourselves because PyTorch's built-in layer does not return its attention weights, and we wanted them, of shape $(B, \text{heads}, 60, 60)$, for the failure analysis. The output is averaged over frames to $(B, 64)$ and mapped to 7 logits.
+
+\paragraph{Temporal CNN.} The temporal CNN treats the 99 coordinates as input channels, the way an image has three color channels, and slides 1D convolutions along time. A kernel of size 5 covers one third of a second, and ``same'' padding of 2 keeps the length unchanged, since $T_{\text{out}} = T + 2\cdot 2 - 5 + 1 = T$. A stem convolution maps 99 channels to 64, then two residual blocks~\cite{he2016resnet} (convolution, BatchNorm~\cite{ioffe2015batchnorm}, ReLU, convolution, BatchNorm, plus the skip connection) are separated by a max-pool that halves the time axis from 60 to 30. The receptive field of the last layer is 30 frames, about 2 seconds, roughly one repetition, and a global average pool over time combines all positions. This model was added after the main test run to cover the convolution lectures, with one architecture chosen up front and no tuning.
+
+\paragraph{Objective and optimization.} Every model minimizes the cross-entropy loss
+\begin{equation}
+\mathcal{L} = -\frac{1}{N} \sum_{i=1}^{N} \log \operatorname{softmax}(z_i)_{y_i},
+\end{equation}
+which is the negative log-likelihood of the labels under the model's softmax distribution. The models output raw logits and the loss applies the log-softmax itself. We use Adam~\cite{kingma2015adam} with a learning rate of $10^{-3}$, weight decay of $10^{-4}$, a cosine schedule~\cite{loshchilov2017sgdr} over 30 epochs, and a batch size of 64. Dropout is 0.3 for the MLP, GRU, and CNN and 0.1 inside the transformer. We keep the checkpoint with the best validation macro-F1, run every configuration with seeds 0, 1, and 2, and train on an Apple M2 Max, a few minutes per run. Unit tests confirm the output shapes, that every model can overfit a batch of 16 windows within 300 steps, and that the positional encoding makes the transformer sensitive to frame order.
+
+% ======================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+\paragraph{Split.} The split is by \emph{person}, never by video or window. Windows from the same video are near-duplicates, and videos of the same person share their body shape and style, so a random split would put the same person in training and test and inflate every number. The 26 people are split 18 for training, 4 for validation, and 4 for test. The two people who did not perform every exercise always go to training, so validation and test are four complete people each, 141 validation videos and 161 test videos.
+
+\paragraph{Metrics and baselines.} The main metric is macro-F1, the F1 score computed for each class and averaged with equal weight, reported per window and per video, alongside confusion matrices. Every number is the mean and standard deviation over three seeds. Three baselines set the floor: the majority class, hand-written joint-angle rules with thresholds fitted on the training people, and a logistic regression on joint-angle statistics (the mean, minimum, maximum, range, standard deviation, and mean speed of each joint angle in a window).
+
+\paragraph{Test discipline.} Every decision was made on the validation people. The test people were then evaluated exactly once, for all 42 main and ablation runs at the same time, and nothing was tuned afterwards. The temporal CNN was added after that run and evaluated once more on its own, untuned. For form, we fixed a decision rule before the main experiments: a form model counts as working for an exercise only if its mean validation macro-F1 over three seeds is at least 0.70. Qualcomm's official test split was likewise used once.
+
+\paragraph{Ablations.} All on the GRU and the exercise task, the ablations ask four questions. First, does a model generalize to a camera view it never trained on? We train on two views and score the third, against a model trained on all three views and scored on the same view. Second, does training on the side view alone match training on all views? Third, does augmentation help? Finally, does adding eight joint angles to the 99 coordinates help, as Riccio~\cite{riccio2024realtime} found? Every number in this paper is regenerated by a committed command (Appendix~\ref{app:repro}).
+
+% ======================================================================
+\section{Results: Recognizing the Exercise}
+\label{sec:results}
+
+Exercise recognition works on people the model has never seen. Table~\ref{tab:test} and Figure~\ref{fig:test} give the test results. All four networks land between 0.917 and 0.941 window macro-F1, and between 0.942 and 0.958 once window predictions are averaged over a whole video. Every network beats the logistic-regression baseline by 4 to 6 points.
+
+\begin{table}[t]
+\centering
+\caption{Exercise recognition on the 4 unseen test people, evaluated once. Mean $\pm$ std over 3 seeds. Window = one 4\,s clip, video = window logits averaged over the whole video. $^{\dagger}$Added after the main test run and evaluated once on its own.}
+\label{tab:test}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Model & Window macro-F1 & Video macro-F1 \\
+\midrule
+Temporal CNN$^{\dagger}$ & $\mathbf{0.941 \pm 0.007}$ & $0.954 \pm 0.003$ \\
+GRU & $0.938 \pm 0.009$ & $0.952 \pm 0.012$ \\
+Transformer & $0.935 \pm 0.002$ & $\mathbf{0.958 \pm 0.004}$ \\
+MLP (ignores frame order) & $0.917 \pm 0.012$ & $0.942 \pm 0.007$ \\
+\midrule
+Angle statistics + logistic regression & 0.877 & -- \\
+Majority class & 0.040 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\linewidth]{test_results.png}
+\caption{Test window macro-F1 for the four networks and the two baselines. Error bars are the standard deviation over 3 seeds.}
+\label{fig:test}
+\end{figure}
+
+The most striking result is how close the models are. The CNN, GRU, and transformer are within 0.006 of each other, inside the seed noise, so the data does not support ranking them. The MLP, which cannot see the order of frames at all, trails by only about 2 points. Most of the information needed to name an exercise lies in which poses appear in a window, such as arms overhead, a deep hip bend, or a horizontal body, not in the timing between them. The sequence models add a small but consistent gain on top of that.
+
+Figure~\ref{fig:confusion} shows where the GRU's mistakes fall. Bicep curls and squats are recognized perfectly, and push-ups, side bends, and shoulder presses almost perfectly. The one real weakness is the overhead tricep extension, which the GRU calls a shoulder press in 13 of 72 test videos (summed over three seeds). Both exercises hold weights overhead with bent elbows, and at the top of the movement their skeletons are nearly identical.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.6\linewidth]{confusion_exercise_gru.png}
+\caption{GRU confusion matrix on the test videos, summed over 3 seeds. Rows are the true exercise, columns the prediction. The only large off-diagonal cell is tricep extension predicted as shoulder press.}
+\label{fig:confusion}
+\end{figure}
+
+The learning curves in Figure~\ref{fig:curves} show the usual signature of a small dataset. The GRU and transformer reach nearly 100\% training accuracy, and their validation loss starts rising after somewhere between epoch 4 and epoch 18. Validation macro-F1, however, stays flat rather than falling, because the models become overconfident on the windows they get wrong without getting more of them wrong. Keeping the best-validation checkpoint is therefore safe, and the test scores, slightly higher than validation, confirm that the selection did not overfit the validation people.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{learning_curves_exercise.png}
+\caption{Training and validation curves for the best seed of the MLP, GRU, and transformer. Top: cross-entropy loss. Bottom: macro-F1. The black dot marks the epoch whose checkpoint was kept.}
+\label{fig:curves}
+\end{figure}
+
+% ======================================================================
+\section{Results: Camera Views and Ablations}
+\label{sec:views}
+
+Recognizing an exercise on a new person is one kind of generalization. Recognizing it from a camera angle the model never saw is another, and the results separate the two cleanly (Table~\ref{tab:views}, Figure~\ref{fig:views_chart}).
+
+\begin{table}[t]
+\centering
+\caption{Cross-view generalization (GRU, window macro-F1, mean $\pm$ std over 3 seeds). Each row scores one camera view, with that view either included in training (all 3) or held out (other 2).}
+\label{tab:views}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{Validation people} & \multicolumn{2}{c}{Test people} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Scored on & all 3 views & other 2 views & all 3 views & other 2 views \\
+\midrule
+Front & $0.949 \pm 0.019$ & $0.923 \pm 0.014$ & $0.958 \pm 0.011$ & $0.846 \pm 0.018$ \\
+Diagonal & $0.933 \pm 0.008$ & $0.902 \pm 0.011$ & $0.934 \pm 0.005$ & $0.821 \pm 0.049$ \\
+Side & $0.917 \pm 0.006$ & $\mathbf{0.547 \pm 0.066}$ & $0.896 \pm 0.010$ & $\mathbf{0.522 \pm 0.062}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{cross_view.png}
+\caption{Cross-view generalization. Blue: the view was in training. Orange: it was held out. Front and diagonal survive being held out, the side view does not.}
+\label{fig:views_chart}
+\end{figure}
+
+The front and diagonal views largely transfer to each other. On the validation people, holding either one out costs about 3 points, and on the test people about 11. The side view collapses, to 0.547 on validation and 0.522 on test, barely more than half the score it gets when side footage is in training. The reason is geometric. Front and diagonal footage both show the body's width, with the two arms and two legs side by side, so a skeleton seen from one looks like a stretched version of the other. From the side, the left and right limbs stack on top of each other, the far limbs are hidden and guessed by the pose estimator, and the profile silhouette is simply not covered by the other two views. Every camera angle a product will meet has to be in its training data.
+
+The remaining ablations are mostly null results. Training on the side view alone gives 0.827 on validation and 0.883 on test, below the 0.917 and 0.896 from training on all three views, so more views help even when scoring a single one. Turning augmentation off gives 0.925 (validation) and 0.922 (test), against 0.931 and 0.938 with it, a difference inside the noise. Adding eight joint angles gives 0.906 and 0.932, no gain either. Joint angles are a deterministic function of the coordinates the model already sees, and the networks can apparently compute what they need from the raw positions.
+
+% ======================================================================
+\section{Form, Part One: A Label Nobody Defined}
+\label{sec:form1}
+
+The original goal was a form checker. Mendeley's labels seemed to make this a straightforward second task, with the same models, the same windows, and two classes instead of seven. Because the first results looked weak, we set a bar before the main experiments: form would count as working for an exercise only if its mean validation macro-F1 over three seeds reached 0.70. Table~\ref{tab:form} collects every serious attempt.
+
+\begin{table}[t]
+\centering
+\caption{Mendeley good/bad form, validation people unless marked. Macro-F1 (mean $\pm$ std over 3 seeds where seeds apply). The bar is 0.70.}
+\label{tab:form}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model & All exercises & Push-up & Squat \\
+\midrule
+Majority class & 0.338 (test) & 0.345 & 0.317 \\
+Joint-angle rules (fitted on train) & 0.54 & -- & -- \\
+Angle statistics + logistic regression, per exercise & 0.614 & 0.622 & 0.656 \\
+GRU & $0.581 \pm 0.016$ & $0.542 \pm 0.014$ & $0.705 \pm 0.029$ \\
+Transformer & -- & $0.589 \pm 0.060$ & $\mathbf{0.736 \pm 0.015}$ \\
+VAE~\cite{kingma2014vae} trained on good windows only (AUROC) & -- & 0.557 & 0.457 \\
+\midrule
+GRU on the test people (evaluated once) & $0.569 \pm 0.027$ & -- & $0.739 \pm 0.027$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Pooled over all exercises, the GRU reaches 0.581 on validation and 0.569 on test, barely above a coin flip. Push-up fails with every model, deep or classical, at 0.54 to 0.62. A variational autoencoder trained only on good windows, which flags anything it reconstructs poorly, does no better, with an AUROC of 0.557 on push-ups and 0.457 on squats. Squat alone passes the bar narrowly, 0.705 for the GRU and 0.736 for the transformer on validation, and 0.739 on test, but the test number rests on 22 videos from 4 people and swings by about 0.05 between seeds. We read it as a weak positive, not a working form checker.
+
+Several pieces of evidence say why form fails. The training curves in Figure~\ref{fig:formcurves} show it first: training accuracy climbs steadily to about 80\% while validation loss is lowest within the first five epochs and then rises, which is what memorizing people looks like. The hand-written rules make the same point from the other side. A single-angle rule, with its threshold fitted on the training people, fits even those people at only 0.53 to 0.60, so the good/bad label is not a clean function of any one joint angle even on the data used to fit it. The model also takes shortcuts: the pooled form model calls 96\% of bicep curls ``good,'' deciding partly by which exercise it sees. A single camera view does not rescue push-ups either. Trained and scored on one view at a time, the transformer reaches 0.601 (front), 0.569 (diagonal), and 0.474 (side), the last being the view where hip sag should be most visible.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{mendeley_form_curves.png}
+\caption{The pooled good/bad GRU on Mendeley, 3 seeds. Training accuracy climbs while validation loss rises after the first few epochs and validation accuracy stays near chance.}
+\label{fig:formcurves}
+\end{figure}
+
+The clearest evidence came from watching the videos. Squat depth was the obvious candidate fault. Figure~\ref{fig:depth} compares the deepest knee angle in each person's good and bad side-view squat sets. If ``bad'' meant ``shallow,'' the bad set would be shallower for all 17 people with both sets in training and validation. It is shallower for only 11.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{mendeley_squat_depth_pairs.png}
+\caption{Deepest knee angle in each person's good (green) and bad (red) side-view squat set. Lower is deeper. If ``bad'' meant ``too shallow,'' every red dot would sit above its green dot. That holds for 11 of 17 people.}
+\label{fig:depth}
+\end{figure}
+
+Watching the good and bad sets side by side, person by person, explained the rest. Subject 3's bad squats are not deep enough. Subject 2's bad squats reach full depth, but the heels come off the floor. Subject 24's bad squats have a stance that shifts during the set. One label, ``bad,'' covers at least three different faults, and nothing in the data says which one a given video contains (Figure~\ref{fig:pair}). The dataset page confirms there is no definition to recover: it says only that the videos were ``manually reviewed and categorized according to \ldots\ execution quality (good or bad),'' with no list of faults, no description of the labelers, and no agreement check.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{squat_pair_s03.jpg}
+\caption{Subject 3, side view, six frames from the good set (top) and the bad set (bottom). Here ``bad'' means not deep enough. For subject 2 it means the heels lift, and for subject 24 the stance moves.}
+\label{fig:pair}
+\end{figure}
+
+Taken together, the evidence points away from the models and toward the label. A classifier trained on a label that means ``one of several unnamed mistakes, different for each person'' can only learn the people it has seen. A bigger model would memorize the training people more thoroughly, not generalize better. The fix is to name the faults.
+
+% ======================================================================
+\section{Form, Part Two: Faults With Names}
+\label{sec:form2}
+
+If the problem is the label, then the same kind of models should work on data whose labels name one fault each. Two datasets made it possible to test that prediction.
+
+\subsection{EC3D squats, leave-one-person-out}
+
+Each EC3D squat repetition is one sample, resampled to 60 frames, with the authors' 19 joints as input (57 numbers per frame). With only four people, the only honest evaluation is leave-one-person-out (LOPO): train on three people, test on the fourth, and repeat for all four. The networks reuse the exercise-task settings unchanged, except for a batch size of 16 and 150 epochs, fixed before any result. Next to them we built a logistic regression on four explicit fault measurements: squat depth, stance width relative to hip width, the knee-to-ankle distance ratio (knees caving in), and the gap between hip and knee angle at the bottom (leaning forward).
+
+\begin{table}[t]
+\centering
+\caption{EC3D squat form, leave-one-person-out over 4 people, 5 labels. Mean per-label accuracy is the metric of~\cite{zhao2022ec3d}.}
+\label{tab:ec3d}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Model & Mean per-label accuracy & Macro-F1 \\
+\midrule
+Majority class & 0.200 & 0.095 \\
+Logistic regression on 4 fault measures & \textbf{0.873} & \textbf{0.866} \\
+Transformer & $0.789 \pm 0.017$ & $0.773 \pm 0.015$ \\
+GRU & $0.652 \pm 0.013$ & $0.635 \pm 0.017$ \\
+MLP & $0.636 \pm 0.018$ & $0.618 \pm 0.021$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{ec3d_squat.png}
+\caption{EC3D squat form. Left: accuracy per label for the logistic regression on four measures, our transformer (all 4 held-out people, and Vidit alone), and the model of~\cite{zhao2022ec3d} on Vidit. Right: the transformer's confusion matrix pooled over held-out people and 3 seeds.}
+\label{fig:ec3d}
+\end{figure}
+
+Named faults are learnable across people (Table~\ref{tab:ec3d}, Figure~\ref{fig:ec3d}). The logistic regression reaches 0.873 mean per-label accuracy and the transformer 0.789, against 0.200 for the majority class. On Vidit, the person the EC3D paper holds out, our transformer reaches 0.867 against 0.894 for the paper's purpose-built model on squats. The main remaining error is confusing correct squats with knees inward, a subtle sideways movement of the knees.
+
+That four hand-picked measurements beat a transformer is itself informative. With three training people, the networks reach nearly 100\% training accuracy and partly memorize the people, while four explicit measurements have almost nothing to memorize. One caveat applies: the four measurements were chosen after looking at all four people's data. Every prediction comes with a sentence built from the measurement, for example, ``Your feet are too wide (2.4x hip width). Bring them in to about shoulder width.''
+
+EC3D also exposed a transfer problem. Its skeletons come from four calibrated cameras and OpenPose, rotated so the torso always points straight up. A transformer trained on them and run on MediaPipe skeletons from ordinary video called a good front-view squat ``front bent'' in 31 of 31 checks. The fault definitions transfer, but a model trained on one skeleton format does not transfer to another, which pushed the live form checker to Qualcomm's data.
+
+\subsection{Qualcomm push-ups and squats}
+\label{sec:qevd}
+
+\paragraph{Labels.} We fixed the tag-to-fault rule before any model saw the data: a tag is a fault only if the dataset's own long description says something is wrong, using words such as ``too,'' ``isn't,'' or ``sinking.'' Each named fault gets its own yes/no detector. For push-ups these are too shallow, too deep, hands too wide, hands too narrow, hips raised or sagging, and moving side to side. For squats they are too shallow, too deep, feet too narrow, feet too wide, and back not straight (Figure~\ref{fig:qframes}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\linewidth]{qualcomm_frames.jpg}
+\caption{Qualcomm squat clips tagged (left to right) ``no obvious issue,'' ``narrow,'' and ``wide.'' Feet width measured in hip widths: 1.71, 0.38, and 3.04.}
+\label{fig:qframes}
+\end{figure}
+
+\paragraph{People.} Qualcomm gives no person IDs, and the same people appear in many clips. We approximated people by their recording setup: a per-pixel median over eight small frames of a clip removes the moving person and leaves the room, and clustering those backgrounds groups the clips into 944 groups. All validation is five-fold cross-validation over these groups. As a check, among 4,256 clips with a near-identical neighbor, 0.0\% of those pairs cross Qualcomm's official train/test split, while a random split would give about 8\%, so the official test split already holds out people.
+
+\paragraph{Features and models.} Each clip becomes one sample of 86 features: joint-angle statistics, a ``body line'' measure for push-ups, and measurements matched to the faults, such as hand width over shoulder width, feet width over hip width, hip and shoulder drop, and sideways sway. Six classical models~\cite{pedregosa2011sklearn}, logistic regression, $k$-nearest neighbors, an RBF SVM, a decision tree, a random forest, and gradient boosting, are trained with fixed settings and balanced class weights. The best model per detector is chosen by cross-validated AUROC, refit on all training clips, and scored once on the official test split.
+
+\begin{table}[t]
+\centering
+\caption{Qualcomm named-fault detectors on the official test split (unseen people), evaluated once. The bar is macro-F1 $\geq 0.70$. Majority-class macro-F1 is 0.39 to 0.48.}
+\label{tab:qevd}
+\small
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+& Detector & Positives & AUROC & Macro-F1 & Result \\
+\midrule
+\multirow{6}{*}{Squat}
+& feet too narrow & 49 / 200 & 0.981 & 0.904 & pass \\
+& too deep & 43 / 200 & 0.907 & 0.831 & pass \\
+& back not straight & 40 / 200 & 0.934 & 0.803 & pass \\
+& too shallow & 41 / 200 & 0.871 & 0.729 & pass \\
+& feet too wide & 52 / 200 & 0.831 & 0.704 & pass \\
+& any fault & 167 / 200 & 0.917 & 0.811 & pass \\
+\midrule
+\multirow{7}{*}{Push-up}
+& side to side & 18 / 237 & 0.999 & 0.956 & pass \\
+& hands too narrow & 16 / 237 & 0.982 & 0.914 & pass \\
+& hands too wide & 42 / 237 & 0.911 & 0.798 & pass \\
+& too shallow & 31 / 237 & 0.843 & 0.686 & below \\
+& hips raised or sagging & 57 / 237 & 0.678 & 0.674 & below \\
+& too deep & 86 / 237 & 0.787 & 0.658 & below \\
+& any fault (lumped) & 205 / 237 & 0.812 & 0.571 & fail \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{qualcomm_detectors.png}
+\caption{Qualcomm detectors on the official test split. Green bars pass the 0.70 bar fixed in advance, red bars do not. The black tick is the majority-class baseline.}
+\label{fig:qevd}
+\end{figure}
+
+\paragraph{Results.} All five squat faults pass on unseen people, with AUROCs from 0.83 to 0.98 (Table~\ref{tab:qevd}, Figure~\ref{fig:qevd}). On push-ups the picture splits by what the camera can see. The width and sway faults pass with AUROCs of 0.91 to 0.999. The depth and hip faults drop below the bar on test, even though all six push-up detectors passed in cross-validation. Qualcomm's camera sits on the floor in front of the person, looking along the body, and from that angle the elbow bend that sets push-up depth and the hip line that shows sagging are foreshortened into almost nothing. It is the side-view problem of Section~\ref{sec:views} seen from the other direction.
+
+The most telling row is the last one. The lumped ``any fault'' push-up detector, which treats every fault as one ``bad'' class, scores 0.571, essentially the Mendeley push-up result (0.62 classical, 0.54 to 0.59 deep) reproduced on a different dataset. The same data, features, and models succeed when the label names one fault and fail when it lumps them together. That is as close to a controlled experiment on the label as this project could get.
+
+\paragraph{Checks.} Push-up faults are unevenly spread between regular and on-knee push-ups, so a detector could succeed by recognizing the variant instead of the fault. A baseline that only knows the variant reaches an AUROC of at most 0.73, while the detectors keep AUROCs of 0.78 to 1.00 \emph{within} each variant in cross-validation. The logistic-regression weights point at the matching measurement: ``hands too narrow'' puts $-3.81$ on hand width, and ``side to side'' puts $+3.85$ on shoulder sway. One weakness remains: declaring a clip correct when no detector fires scores only 0.592 (push-up) and 0.651 (squat), because the false alarms of several detectors add up.
+
+Finally, the Qualcomm detectors were run on Mendeley's front-view squats without using Mendeley's labels. On subject 3's bad set, which by eye is not deep enough, the squat detectors fired ``too shallow'' in 14 of 28 checks. On subject 24's bad set, whose stance moves, they fired a stance fault, feet too narrow, in 25 of 25 checks, while the good sets drew 0 to 5 alarms in 28 checks. This is an anecdote on two people, not a result, but it is exactly what the account above predicts. Mendeley's ``bad'' contains real faults. It just never says which.
+
+% ======================================================================
+\section{Failure Analysis}
+\label{sec:failure}
+
+The recognizer's mistakes are concentrated rather than scattered. Of the 161 test videos, the GRU gets 10 wrong, and 7 of those are tricep extension and shoulder press confused with each other, from three people. Both movements hold dumbbells overhead with bent elbows. The difference lies in what moves, the forearm hinging at the elbow against the whole arm pressing up from the shoulder, and a person with a short range of motion makes that difference small.
+
+The most confident mistake is more instructive. Figure~\ref{fig:worst} shows a ``bad'' bent-over row that the model calls a bicep curl. The person barely bends forward, so the torso is almost upright and the dumbbells travel up the front of the body, which is what a curl looks like. The model is arguably right about the movement and wrong only about the label.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{worst_1_subject_022_back_bad_front.jpg}
+\caption{The GRU's most confident test mistake: a ``bad'' bent-over row performed almost upright, predicted as a bicep curl.}
+\label{fig:worst}
+\end{figure}
+
+The transformer's attention weights offer a partial view of what it relies on. Its last layer concentrates on a few key frames per window, but those frames do not consistently line up with the bottom of the repetition: the correlation between attention received and the exercise's key joint angle ranges from $-0.21$ to $+0.38$ depending on the exercise (Figure~\ref{fig:attention}). The model is recognizing poses more than timing, which agrees with the MLP's close score. Attention is a hint about what a model uses, not a full explanation.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{attention_confusions.png}
+\caption{Transformer attention on two misclassified test windows. Left: last-layer attention averaged over heads (row = frame looking, column = frame looked at). Right: attention received per frame (blue) against the elbow angle (orange).}
+\label{fig:attention}
+\end{figure}
+
+Missing landmarks do not explain the errors. Figure~\ref{fig:dropped} plots each test video's share of dropped frames against its share of misclassified windows, and the correlation is 0.03. Videos with up to 20\% dropped frames are mostly classified perfectly, because interpolation fills short gaps well. The errors cluster in the side view instead, where MediaPipe returns a confident skeleton whose far limbs are guessed. A confident wrong landmark is more harmful than a missing one, because nothing downstream knows to distrust it. The same mechanism explains a leftover data problem: about 5\% of videos contain a sudden skeleton jump with normal-looking confidence scores, which the junk filter cannot catch.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\linewidth]{dropped_vs_error.png}
+\caption{Dropped frames against misclassified windows for every GRU test video, colored by view (correlation 0.03).}
+\label{fig:dropped}
+\end{figure}
+
+% ======================================================================
+\section{Demo}
+\label{sec:demo}
+
+The project ends in three tools that run on a video file or a live webcam. The first, \texttt{exercise\_demo.py}, draws the skeleton and shows the predicted exercise and its confidence from the last 4 seconds of keypoints, normalized exactly as in training. On a held-out squat video it labels all 52 of 52 windows as squat at 54 to 56 frames per second on a laptop. The second, \texttt{squat\_demo.py}, replays a held-out EC3D person and prints the fault and the feedback sentence for each repetition, getting 28 of 31 repetitions right with the logistic-regression checker.
+
+The third, \texttt{form\_demo.py}, connects the two halves of the project (Figure~\ref{fig:demo}). In its default auto mode, the exercise GRU names the exercise every half second, and after two confident, agreeing predictions the form check switches to that exercise's Qualcomm detectors, only those that passed on test. Every second, the tool takes the last 5 seconds of keypoints, computes the training features with the same function used offline, and shows a cue for any fault whose probability, averaged over the last three checks, exceeds 0.5. The live code path agrees with the offline pipeline on 93\% to 100\% of 40 official test clips per detector. When the body is not fully visible the tools say ``step back,'' a motion gate withholds any verdict when nobody is exercising, and the five exercises without a working form model get no form verdict at all. As a cross-dataset check, the auto mode, whose GRU never saw Qualcomm data, settles on the right exercise for 34 of 40 Qualcomm squat test clips and 33 of 40 push-up clips.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.55\linewidth]{demo.jpg}
+\caption{The live tools on held-out Mendeley video. Left: exercise recognition (``squat 100\%''). Right: the Qualcomm squat detectors giving a cue, ``Too shallow: go lower, hips toward knee height.''}
+\label{fig:demo}
+\end{figure}
+
+% ======================================================================
+\section{Limitations}
+
+Several limits bound what these results can claim. First, the numbers rest on few people. Validation and test are four people each, so a per-exercise score rests on about 24 videos and carries roughly $\pm 0.10$ of noise, and EC3D's results rest on three training people per fold. Second, the pose estimator is a ceiling we did not try to raise: it misses frames when the body is cut off, occasionally returns a wrong skeleton when the person bends over, and guesses the hidden limbs in the side view. Third, the data has label noise we could only partly remove. Labels are per video, so setup and rest frames carry the video's label, and the dedupe step catches exact copies but not trimmed or re-encoded ones. EC3D's mistakes were performed on instruction and may be more exaggerated than real ones, and its torso-aligned poses make true forward lean impossible to measure. Qualcomm's tags describe instructions given to the performer and sometimes contradict each other, and we chose which tags count as faults. Fourth, the Qualcomm people are approximations, since grouping by background cannot tell that one person filmed in two rooms is the same person, and 247 push-up clips (8\%) were skipped for having more than half their frames unusable. Test positives per detector are small, 16 to 86 clips, so differences of about 0.05 are noise. Finally, the live demo uses a sliding 5 second window from whatever camera height the user has, while the detectors were trained on whole clips filmed from the floor, so live answers are less reliable than the test numbers. A deep sequence VAE on EC3D, planned as a final form experiment, was not run before the cut-off.
+
+% ======================================================================
+\section{Conclusion}
+
+This project set out to see whether a phone camera could do part of a trainer's job, and the answer splits cleanly in two. Recognizing the exercise works. Four networks from four different lectures reach 0.92 to 0.94 window macro-F1, and up to 0.96 per video, on people they never saw, with the convolutional, recurrent, and attention-based models tied within noise and even an order-blind MLP close behind. Generalization across camera views is real but partial: front and diagonal footage transfer to each other, and the side view does not.
+
+Checking form depends on the label. An undefined good/bad label failed with every model we tried, the MLP, GRU, transformer, VAE, joint-angle rules, and six classical classifiers, and looking at the videos showed why: ``bad'' named a different mistake for each person. Named faults succeeded with simple, explainable models, on EC3D's four people and on Qualcomm's held-out test people, where all five squat faults and the three push-up faults a front camera can see passed a bar fixed in advance. The lumped Qualcomm push-up detector then reproduced the Mendeley failure on new data.
+
+Recognition is a question about which poses appear. Form is a question about which mistake is present. Data that never names the mistake cannot answer the second question, however good the model.
+
+Form checking did not fail in this project because the models were too small or the data too short. It failed wherever the label had no definition, and it worked the moment someone had written the fault down. A good trainer has always known this. When they say ``go lower,'' they are not grading the squat as good or bad. They are naming one fault, and that is the label a model needs too.
+
+% ======================================================================
+\begin{thebibliography}{99}\small
+\bibitem{mendeley2024} ``A Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels,'' Mendeley Data, version 2, CC BY 4.0. \url{https://data.mendeley.com/datasets/kgbb3yn47p/2}
+\bibitem{zhao2022ec3d} Z.~Zhao, I.~Kiciroglu, H.~Vinzant, Y.~Cheng, I.~Katircioglu, M.~Salzmann, and P.~Fua. 3D pose based feedback for physical exercises. In \emph{ACCV}, 2022.
+\bibitem{panchal2024qevd} S.~Panchal et al. What to say and when to say it: Live fitness coaching as a testbed for situated interaction. In \emph{NeurIPS Datasets and Benchmarks}, 2024. arXiv:2407.08101.
+\bibitem{bang2024workout} J.~Bang and S.~Park. Workout classification using a CNN in ensemble learning. \emph{Sensors}, 2024.
+\bibitem{riccio2024realtime} S.~Riccio. Real-time fitness exercise classification and counting from video frames. arXiv:2411.11548, 2024.
+\bibitem{goodgym} Good-GYM: open-source repetition counter (MIT license). \url{https://github.com/yo-WASSUP/Good-GYM}
+\bibitem{bazarevsky2020blazepose} V.~Bazarevsky, I.~Grishchenko, K.~Raveendran, T.~Zhu, F.~Zhang, and M.~Grundmann. BlazePose: On-device real-time body pose tracking. arXiv:2006.10204, 2020.
+\bibitem{cho2014gru} K.~Cho, B.~van Merri\"enboer, C.~Gulcehre, D.~Bahdanau, F.~Bougares, H.~Schwenk, and Y.~Bengio. Learning phrase representations using RNN encoder-decoder for statistical machine translation. In \emph{EMNLP}, 2014.
+\bibitem{vaswani2017attention} A.~Vaswani, N.~Shazeer, N.~Parmar, J.~Uszkoreit, L.~Jones, A.~N.~Gomez, {\L}.~Kaiser, and I.~Polosukhin. Attention is all you need. In \emph{NeurIPS}, 2017.
+\bibitem{he2016resnet} K.~He, X.~Zhang, S.~Ren, and J.~Sun. Deep residual learning for image recognition. In \emph{CVPR}, 2016.
+\bibitem{kingma2015adam} D.~P.~Kingma and J.~Ba. Adam: A method for stochastic optimization. In \emph{ICLR}, 2015.
+\bibitem{loshchilov2017sgdr} I.~Loshchilov and F.~Hutter. SGDR: Stochastic gradient descent with warm restarts. In \emph{ICLR}, 2017.
+\bibitem{ioffe2015batchnorm} S.~Ioffe and C.~Szegedy. Batch normalization: Accelerating deep network training by reducing internal covariate shift. In \emph{ICML}, 2015.
+\bibitem{kingma2014vae} D.~P.~Kingma and M.~Welling. Auto-encoding variational Bayes. In \emph{ICLR}, 2014.
+\bibitem{pedregosa2011sklearn} F.~Pedregosa et al. Scikit-learn: Machine learning in Python. \emph{JMLR}, 12:2825--2830, 2011.
+\bibitem{mao2026lectures} C.~Mao. CS 462 Deep Learning lecture slides, lectures 1--8. Rutgers University, Fall 2026.
+\end{thebibliography}
+
+% ======================================================================
+\appendix
+\section{Hyperparameters and Validation Results}
+
+\begin{table}[h]
+\centering
+\caption{Training settings for the exercise task (\texttt{configs/exercise\_*.yaml}). All four use Adam (lr $10^{-3}$, weight decay $10^{-4}$), a cosine schedule over 30 epochs, batch size 64, mirror/jitter/time-stretch augmentation, and 60-frame windows with stride 30. EC3D reuses them with batch size 16 and 150 epochs.}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Setting & MLP & GRU & Transformer & Temporal CNN \\
+\midrule
+Width & 128 & 128 (2 layers) & $d=64$, FFN 128, 2 layers, 4 heads & 64 channels, kernel 5 \\
+Dropout & 0.3 & 0.3 & 0.1 & 0.3 (0.1 in blocks) \\
+Gradient clipping & -- & norm 1.0 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Validation results for exercise recognition and ablations (\texttt{results/summary.csv}, mean $\pm$ std over 3 seeds).}
+\small
+\begin{tabular}{@{}lc@{}}
+\toprule
+Experiment & Val macro-F1 \\
+\midrule
+Temporal CNN & $0.936 \pm 0.010$ \\
+GRU & $0.931 \pm 0.008$ \\
+Transformer & $0.916 \pm 0.002$ \\
+MLP & $0.910 \pm 0.008$ \\
+Angle statistics + logistic regression (1 run) & 0.826 \\
+Majority class & 0.036 \\
+\midrule
+GRU, side view only & $0.827 \pm 0.008$ \\
+GRU, no augmentation & $0.925 \pm 0.007$ \\
+GRU, coordinates + 8 joint angles & $0.906 \pm 0.009$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Reproducing Every Number}
+\label{app:repro}
+
+From the repository root, with the datasets placed in \texttt{data/} as the README describes, these commands regenerate every result in this paper. Keypoint extraction is the only slow step, about two hours for Mendeley and 35 minutes for the Qualcomm clips.
+
+\begin{small}
+\begin{verbatim}
+python -m src.inventory --root data/raw --out data/index.csv
+python -m src.extract_keypoints --index data/index.csv --out data/keypoints
+python -m src.extract_keypoints --report
+python -m src.dedupe
+python -m src.data --out data/splits.json --seed 0
+pytest -q
+python -m src.baselines --split val
+bash scripts/run_experiments.sh && bash scripts/run_ablations.sh
+python -m src.summarize
+python -m src.ec3d --report && python -m src.ec3d --loso --model all
+python -m src.evaluate                      # one-time test run
+python -m src.baselines --split test
+jupyter nbconvert --to notebook --execute --inplace notebooks/analysis.ipynb
+bash scripts/run_form_deep.sh && bash scripts/run_pushup_views.sh
+python -m src.classical_form --exercise push_up    # and squat
+python -m src.vae --exercise push_up               # and squat
+python -m src.qevd_labels && python -m src.qevd_people
+python -m src.qevd_form --exercise squat           # and push_up; --test once
+python report/make_figures.py                      # report figures
+cd report/arxiv && tectonic main.tex               # this paper
+\end{verbatim}
+\end{small}
+
+\end{document}

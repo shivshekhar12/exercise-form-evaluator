@@ -12,6 +12,8 @@ and can form be judged from keypoints?
   people with any model we tried (deep or classical); the deep form experiments (Mendeley, EC3D, a VAE) are kept below
   as supporting and negative results.
 
+**Graders: start with [`RUNNING.md`](RUNNING.md)** (what runs from the submitted ZIP, how to check each table, repo layout).
+
 **Status:** everything in `plan.md` M0–M17 is done except the optional deep control on Qualcomm (M17 step 6). Both test splits (Mendeley and Qualcomm) have been used once and are spent.
 
 ## Data
@@ -79,8 +81,8 @@ python -m src.summarize                              # -> results/summary.csv (+
 python -m src.ec3d --report                          # counts per person x label, fault measures per label
 python -m src.ec3d --loso --model all
 
-# 10. ONE-TIME test evaluation of every M9/M10 run (weights picked on val) -> results/test/
-python -m src.evaluate
+# 10. ONE-TIME test evaluation of the 42 M9/M10 runs (weights picked on val) -> results/test/
+python -m src.evaluate --runs $(ls -d results/abl_*_s? results/exercise_{mlp,gru,transformer}_s? results/form_gru_s? results/form_gru_squat_s? | sort)
 python -m src.baselines --split test
 
 # 11. analysis: every presentation figure -> results/figures/ (~2 min)
@@ -359,9 +361,9 @@ The test split was spent in M11, so these are val-only (4 people) and labelled e
 
 ## AI assistance disclosure
 Claude Code (Anthropic) was used throughout. The author reviewed all of it and can explain each part.
-- Planning: project plan (`plan.md`), course notes (`COURSE_NOTES.md`), project instructions (`CLAUDE.md`).
+- Planning: the project plan (`plan.md`). The author's lecture notes and the instruction file for Claude Code were working files and are not part of the submission.
 - Environment setup: `requirements.txt` and the venv.
-- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines), `src/summarize.py`, `scripts/run_experiments.sh` and `scripts/run_ablations.sh` (multi-seed runs and the summary table), `src/ec3d.py` and `notebooks/analysis.ipynb` (all analysis figures), `src/evaluate.py` (test evaluation, video-level scores, confusion matrices), `tests/test_ec3d.py` (EC3D loading with a restricted unpickler, fault measures, leave-one-person-out evaluation, feedback sentences), the temporal CNN in `src/models.py` and `configs/exercise_cnn.yaml`, `demo/` (exercise, squat and Qualcomm form demos), the M16 form experiments (`src/classical_form.py`, `src/vae.py`, `tests/test_vae.py`, `scripts/run_form_deep.sh`, `scripts/run_pushup_views.sh`, the `form_*` configs), the Qualcomm pipeline (`src/qevd_labels.py`, `src/qevd_people.py`, `src/qevd_form.py`, `tests/test_qevd.py`, the `--every`/`--workers` options in `src/extract_keypoints.py`), and `presentation/build_deck.js` (the 3-slide numbers deck).
+- Code written with Claude Code: `src/dedupe.py` (duplicate-video audit), `src/inventory.py` (video index), `src/extract_keypoints.py` (MediaPipe keypoint extraction and dropped-frame report), `src/viz.py` (skeleton overlay images and videos), `src/preprocess.py` and `tests/test_preprocess.py` (cleaning, normalization, mirroring, windows, and their unit tests), `src/check_data.py` (data quality checks that reproduce the numbers in this README), `src/data.py` and `tests/test_data.py` (subject-wise split, Dataset, augmentation, and their tests), `src/models.py` and `tests/test_models.py` (MLP, GRU/LSTM, transformer, and sanity/overfit tests), `src/utils.py`, `src/train.py`, `src/plot_curves.py` and `configs/` (training loop and run configs), `src/baselines.py` (majority and joint-angle rule baselines), `src/summarize.py`, `scripts/run_experiments.sh` and `scripts/run_ablations.sh` (multi-seed runs and the summary table), `src/ec3d.py` and `notebooks/analysis.ipynb` (all analysis figures), `src/evaluate.py` (test evaluation, video-level scores, confusion matrices), `tests/test_ec3d.py` (EC3D loading with a restricted unpickler, fault measures, leave-one-person-out evaluation, feedback sentences), the temporal CNN in `src/models.py` and `configs/exercise_cnn.yaml`, `demo/` (exercise, squat and Qualcomm form demos), the M16 form experiments (`src/classical_form.py`, `src/vae.py`, `tests/test_vae.py`, `scripts/run_form_deep.sh`, `scripts/run_pushup_views.sh`, the `form_*` configs), the Qualcomm pipeline (`src/qevd_labels.py`, `src/qevd_people.py`, `src/qevd_form.py`, `tests/test_qevd.py`, the `--every`/`--workers` options in `src/extract_keypoints.py`), `presentation/build_deck.js` (the 3-slide numbers deck), the report build scripts (`report/build_report.js`, `report/make_figures.py`), and `RUNNING.md`.
 - Qualcomm data handling: combining and extracting the split zip archives, proposing the tag-to-fault rule (the author approved it before any model saw the data), and choosing the background-thumbnail person grouping and its threshold from contact sheets.
 - Analysis: reading the figures and writing first-draft interpretations in the notebook, which the author checks against the plots.
 - Data inspection: checking the EC3D pickle's contents with `pickletools` before loading, and verifying what each EC3D label means from measurements.

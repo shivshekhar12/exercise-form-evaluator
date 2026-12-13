@@ -10,7 +10,6 @@ The models return RAW logits (no softmax): nn.CrossEntropyLoss applies log-softm
 3. TransformerClassifier (lecture 7) self-attention over all frames at once, plus positional encoding.
 4. TCNClassifier         (lectures 4-5, added M13b) 1D convolutions over time, BatchNorm, residual blocks.
 """
-import math
 
 import torch
 from torch import nn

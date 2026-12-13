@@ -37,3 +37,28 @@ results/qevd_form/*.joblib
 # Qualcomm frames (research-only data; regenerate with python presentation/make_images.py)
 presentation/images/qevd_*
 presentation/images/tmp/
+presentation/demo.mp4
+presentation/images/demo_cover.png
+
+# report build (npm)
+report/node_modules/
+report/package-lock.json
+
+# working files, not part of the submission (kept locally)
+/CLAUDE.md
+/COURSE_NOTES.md
+report/CLAUDE.md
+brag-output/
+*.key
+
+# built deck and report: they embed Qualcomm frames (research-only) and the demo recording.
+# Rebuild with presentation/build_deck.js and report/build_report.js after make_images.py / make_figures.py
+presentation/project_numbers.pptx
+report/figures/qualcomm_frames.jpg
+report/final_report.docx
+report/final_report.pdf
+report/arxiv/*.pdf
+report/arxiv/*.zip
+
+# re-scored copies from RUNNING.md checks
+results/regrade*/
